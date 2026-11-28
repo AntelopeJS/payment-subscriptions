@@ -33,6 +33,7 @@ export const DAY_MS = 24 * HOUR_MS;
 export const SUITE_TIMEOUT = 30_000;
 const SETTLE_TIMEOUT = 10_000;
 const SETTLE_POLL = 25;
+const DELIVERY_LAG_MS = 4 * SETTLE_POLL;
 const PERIOD_VALUE = 1900;
 
 export const CLOCK_UNDER_TEST =
@@ -209,11 +210,20 @@ export async function subscribe(
   return created;
 }
 
+/**
+ * Records the events delivered to this instance. Each delivery lags by
+ * `DELIVERY_LAG_MS`, so the delivering engine keeps its lease and outbox open
+ * long enough that a test reading events or moving the clock before
+ * `engine.drain()` fails on every run, not only on a loaded runner.
+ */
 export function recordEvents(): SubscriptionEvent[] {
   const received: SubscriptionEvent[] = [];
   const id = `fallback-suite-${randomUUID()}`;
   before(() =>
-    SubscriptionEvents.register(id, (event) => void received.push(event)),
+    SubscriptionEvents.register(id, async (event) => {
+      await delay(DELIVERY_LAG_MS);
+      received.push(event);
+    }),
   );
   after(() => SubscriptionEvents.unregister(id));
   return received;

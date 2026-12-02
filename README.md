@@ -160,14 +160,14 @@ version that `devDependencies` pins.
 
 <!-- antelopejs-docs-compat:start -->
 
-| Package                                 | Supported         | Tested with |
-| --------------------------------------- | ----------------- | ----------- |
-| `@antelopejs/interface-core`            | `>=0.5.1 <0.6.0`  | `0.5.1`     |
-| `@antelopejs/interface-database`        | `>=0.4.4 <0.5.0`  | `0.4.5`     |
-| `@antelopejs/interface-payment`         | `>=0.2.1 <0.3.0`  | `0.2.1`     |
-| `@antelopejs/interface-redis`           | `>=0.0.10 <0.1.0` | `0.0.10`    |
-| `@antelopejs/interface-redis-scheduler` | `>=0.0.12 <0.1.0` | `0.0.12`    |
-| `@antelopejs/interface-subscriptions`   | `>=0.1.2 <0.2.0`  | `0.1.2`     |
+| Package                                 | Supported | Tested with |
+| --------------------------------------- | --------- | ----------- |
+| `@antelopejs/interface-core`            | `~0.5.1`  | `0.5.4`     |
+| `@antelopejs/interface-database`        | `~0.4.4`  | `0.4.5`     |
+| `@antelopejs/interface-payment`         | `~0.2.1`  | `0.2.1`     |
+| `@antelopejs/interface-redis`           | `~0.0.10` | `0.0.10`    |
+| `@antelopejs/interface-redis-scheduler` | `~0.0.12` | `0.0.12`    |
+| `@antelopejs/interface-subscriptions`   | `~0.1.2`  | `0.1.2`     |
 
 <!-- antelopejs-docs-compat:end -->
 

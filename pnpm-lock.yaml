@@ -9,17 +9,17 @@ importers:
   .:
     dependencies:
       '@antelopejs/interface-core':
-        specifier: '>=0.5.1 <0.6.0'
-        version: 0.5.1
+        specifier: ~0.5.1
+        version: 0.5.4
       '@antelopejs/interface-database':
-        specifier: '>=0.4.4 <0.5.0'
-        version: 0.4.5(@antelopejs/interface-core@0.5.1)
+        specifier: ~0.4.4
+        version: 0.4.5(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-payment':
-        specifier: '>=0.2.1 <0.3.0'
-        version: 0.2.1(@antelopejs/interface-core@0.5.1)
+        specifier: ~0.2.1
+        version: 0.2.1(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-subscriptions':
-        specifier: '>=0.1.2 <0.2.0'
-        version: 0.1.2(@antelopejs/interface-core@0.5.1)(@antelopejs/interface-payment@0.2.1(@antelopejs/interface-core@0.5.1))
+        specifier: ~0.1.2
+        version: 0.1.2(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-payment@0.2.1(@antelopejs/interface-core@0.5.4))
     devDependencies:
       '@antelopejs/core':
         specifier: ~1.25.0
@@ -31,7 +31,7 @@ importers:
         specifier: ~1.1.1
         version: 1.1.3(@types/ioredis-mock@8.2.8(ioredis@5.11.1))
       '@antelopejs/tooling-configs':
-        specifier: ^0.10.15
+        specifier: ~0.10.15
         version: 0.10.19(eslint-plugin-perfectionist@5.12.1(eslint@10.11.0(jiti@2.7.0))(typescript@5.9.3))(knip@6.39.0)(oxfmt@0.80.0)(oxlint@1.95.0(oxlint-tsgolint@7.0.2003))
       '@types/mocha':
         specifier: ^10.0.10
@@ -83,11 +83,11 @@ importers:
         version: 5.9.3
     optionalDependencies:
       '@antelopejs/interface-redis':
-        specifier: '>=0.0.10 <0.1.0'
-        version: 0.0.10(@antelopejs/interface-core@0.5.1)
+        specifier: ~0.0.10
+        version: 0.0.10(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-redis-scheduler':
-        specifier: '>=0.0.12 <0.1.0'
-        version: 0.0.12(@antelopejs/interface-core@0.5.1)(@antelopejs/interface-redis@0.0.10(@antelopejs/interface-core@0.5.1))
+        specifier: ~0.0.12
+        version: 0.0.12(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-redis@0.0.10(@antelopejs/interface-core@0.5.4))
 
 packages:
 
@@ -100,9 +100,6 @@ packages:
     peerDependenciesMeta:
       mocha:
         optional: true
-
-  '@antelopejs/interface-core@0.5.1':
-    resolution: {integrity: sha512-ON/7TYA1yyT8UznzKi6vnwyjRU3byNE0OcFXBmf8dE/dqp8hKjeWHVyA2EUPOngmEimCLw4idZqOS5DJqMJx3g==}
 
   '@antelopejs/interface-core@0.5.4':
     resolution: {integrity: sha512-5IzF8eGvXugI5KNHj2q+ux3J5AE09Sagul4Sl1k2FFRlfm7WSRE1uzmjL8CT2cqJvWExqW6SGX17InOddI/t/g==}
@@ -2882,10 +2879,6 @@ snapshots:
     optionalDependencies:
       mocha: 12.0.3
 
-  '@antelopejs/interface-core@0.5.1':
-    dependencies:
-      reflect-metadata: 0.2.2
-
   '@antelopejs/interface-core@0.5.4':
     dependencies:
       reflect-metadata: 0.2.2
@@ -2893,10 +2886,6 @@ snapshots:
   '@antelopejs/interface-database-catalog@0.1.1(@antelopejs/interface-core@0.5.4)':
     dependencies:
       '@antelopejs/interface-core': 0.5.4
-
-  '@antelopejs/interface-database@0.4.5(@antelopejs/interface-core@0.5.1)':
-    dependencies:
-      '@antelopejs/interface-core': 0.5.1
 
   '@antelopejs/interface-database@0.4.5(@antelopejs/interface-core@0.5.4)':
     dependencies:
@@ -2915,29 +2904,29 @@ snapshots:
       - socks
     optional: true
 
-  '@antelopejs/interface-payment@0.2.1(@antelopejs/interface-core@0.5.1)':
+  '@antelopejs/interface-payment@0.2.1(@antelopejs/interface-core@0.5.4)':
     dependencies:
-      '@antelopejs/interface-core': 0.5.1
+      '@antelopejs/interface-core': 0.5.4
 
-  '@antelopejs/interface-redis-scheduler@0.0.12(@antelopejs/interface-core@0.5.1)(@antelopejs/interface-redis@0.0.10(@antelopejs/interface-core@0.5.1))':
+  '@antelopejs/interface-redis-scheduler@0.0.12(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-redis@0.0.10(@antelopejs/interface-core@0.5.4))':
     dependencies:
-      '@antelopejs/interface-core': 0.5.1
-      '@antelopejs/interface-redis': 0.0.10(@antelopejs/interface-core@0.5.1)
+      '@antelopejs/interface-core': 0.5.4
+      '@antelopejs/interface-redis': 0.0.10(@antelopejs/interface-core@0.5.4)
       ioredis: 5.11.1
     transitivePeerDependencies:
       - supports-color
 
-  '@antelopejs/interface-redis@0.0.10(@antelopejs/interface-core@0.5.1)':
+  '@antelopejs/interface-redis@0.0.10(@antelopejs/interface-core@0.5.4)':
     dependencies:
-      '@antelopejs/interface-core': 0.5.1
+      '@antelopejs/interface-core': 0.5.4
       ioredis: 5.11.1
     transitivePeerDependencies:
       - supports-color
 
-  '@antelopejs/interface-subscriptions@0.1.2(@antelopejs/interface-core@0.5.1)(@antelopejs/interface-payment@0.2.1(@antelopejs/interface-core@0.5.1))':
+  '@antelopejs/interface-subscriptions@0.1.2(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-payment@0.2.1(@antelopejs/interface-core@0.5.4))':
     dependencies:
-      '@antelopejs/interface-core': 0.5.1
-      '@antelopejs/interface-payment': 0.2.1(@antelopejs/interface-core@0.5.1)
+      '@antelopejs/interface-core': 0.5.4
+      '@antelopejs/interface-payment': 0.2.1(@antelopejs/interface-core@0.5.4)
 
   '@antelopejs/mongodb@1.8.15(socks@2.8.10)':
     dependencies:
@@ -2963,9 +2952,9 @@ snapshots:
 
   '@antelopejs/redis@1.1.3(@types/ioredis-mock@8.2.8(ioredis@5.11.1))':
     dependencies:
-      '@antelopejs/interface-core': 0.5.1
-      '@antelopejs/interface-redis': 0.0.10(@antelopejs/interface-core@0.5.1)
-      '@antelopejs/interface-redis-scheduler': 0.0.12(@antelopejs/interface-core@0.5.1)(@antelopejs/interface-redis@0.0.10(@antelopejs/interface-core@0.5.1))
+      '@antelopejs/interface-core': 0.5.4
+      '@antelopejs/interface-redis': 0.0.10(@antelopejs/interface-core@0.5.4)
+      '@antelopejs/interface-redis-scheduler': 0.0.12(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-redis@0.0.10(@antelopejs/interface-core@0.5.4))
       ioredis: 5.11.1
       ioredis-mock: 8.13.1(@types/ioredis-mock@8.2.8(ioredis@5.11.1))(ioredis@5.11.1)
     transitivePeerDependencies:

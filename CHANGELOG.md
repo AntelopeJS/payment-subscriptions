@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.0.8
+
+[compare changes](https://github.com/AntelopeJS/payment-subscriptions/compare/v0.0.7...v0.0.8)
+
+### 📦 Build
+
+- **deps:** Bump tooling-configs to 0.10.15 and sync the runner expression ([#77](https://github.com/AntelopeJS/payment-subscriptions/pull/77))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/core to v1.24.12 ([#79](https://github.com/AntelopeJS/payment-subscriptions/pull/79))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.16 ([#80](https://github.com/AntelopeJS/payment-subscriptions/pull/80))
+- **deps:** Update dependency @antelopejs/core to ~1.25.0 ([#82](https://github.com/AntelopeJS/payment-subscriptions/pull/82))
+- **deps:** Update dependency @antelopejs/core to v1.25.2 ([#83](https://github.com/AntelopeJS/payment-subscriptions/pull/83))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.19 ([#81](https://github.com/AntelopeJS/payment-subscriptions/pull/81))
+
+### ✅ Tests
+
+- **events:** Assert a rejected delivery waits out errorBackoffMs ([#75](https://github.com/AntelopeJS/payment-subscriptions/pull/75))
+- **refusals:** Renew only the record under test through the retry policy ([#76](https://github.com/AntelopeJS/payment-subscriptions/pull/76))
+- **events:** Delay each recorded delivery so a read before drain fails every run ([#78](https://github.com/AntelopeJS/payment-subscriptions/pull/78))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.0.7
 
 [compare changes](https://github.com/AntelopeJS/payment-subscriptions/compare/v0.0.6...v0.0.7)

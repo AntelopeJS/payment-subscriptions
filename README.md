@@ -164,10 +164,10 @@ version that `devDependencies` pins.
 | --------------------------------------- | --------- | ----------- |
 | `@antelopejs/interface-core`            | `~0.5.1`  | `0.5.4`     |
 | `@antelopejs/interface-database`        | `~0.4.4`  | `0.4.5`     |
-| `@antelopejs/interface-payment`         | `~0.2.1`  | `0.2.1`     |
-| `@antelopejs/interface-redis`           | `~0.0.10` | `0.0.10`    |
-| `@antelopejs/interface-redis-scheduler` | `~0.0.12` | `0.0.12`    |
-| `@antelopejs/interface-subscriptions`   | `~0.1.2`  | `0.1.2`     |
+| `@antelopejs/interface-payment`         | `~0.2.1`  | `0.2.4`     |
+| `@antelopejs/interface-redis`           | `~0.0.10` | `0.0.12`    |
+| `@antelopejs/interface-redis-scheduler` | `~0.0.12` | `0.0.14`    |
+| `@antelopejs/interface-subscriptions`   | `~0.1.2`  | `0.1.6`     |
 
 <!-- antelopejs-docs-compat:end -->
 

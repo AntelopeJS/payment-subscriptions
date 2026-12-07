@@ -73,7 +73,7 @@
     "oxfmt": "^0.81.0",
     "oxlint": "1.96.0",
     "oxlint-tsgolint": "^7.0.2001",
-    "redis-memory-server": "^0.17.1",
+    "redis-memory-server": "^0.18.0",
     "release-it": "^19.2.4",
     "release-it-changelogen": "^0.1.0",
     "rimraf": "^6.1.3",

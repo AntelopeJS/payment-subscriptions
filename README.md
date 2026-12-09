@@ -57,7 +57,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/stripe",
-        version: "~1.2.2",
+        version: "~1.3.0",
       },
       disabledExports: ["@antelopejs/interface-subscriptions"],
       config: { apiKey: "REPLACE_VIA_ENV", webhookSecret: "REPLACE_VIA_ENV" },

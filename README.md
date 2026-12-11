@@ -50,7 +50,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/payment-subscriptions",
-        version: ">=0.0.5 <0.1.0",
+        version: "~0.1.0",
       },
     },
     stripe: {

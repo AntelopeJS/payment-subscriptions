@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.1.0
+
+[compare changes](https://github.com/AntelopeJS/payment-subscriptions/compare/v0.0.8...v0.1.0)
+
+### 🩹 Fixes
+
+- **deps:** Update antelopejs packages ([#94](https://github.com/AntelopeJS/payment-subscriptions/pull/94))
+
+### 📖 Documentation
+
+- Use @antelopejs/stripe ~1.3.0 in README ([#91](https://github.com/AntelopeJS/payment-subscriptions/pull/91))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#84](https://github.com/AntelopeJS/payment-subscriptions/pull/84))
+- **deps:** Update antelopejs tooling configs ([#85](https://github.com/AntelopeJS/payment-subscriptions/pull/85))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.22 ([#86](https://github.com/AntelopeJS/payment-subscriptions/pull/86))
+- **deps:** Update dependency @types/node to ^22.20.7 ([#87](https://github.com/AntelopeJS/payment-subscriptions/pull/87))
+- **deps:** Update non-major dependencies ([#88](https://github.com/AntelopeJS/payment-subscriptions/pull/88))
+- **deps:** Update antelopejs packages ([#89](https://github.com/AntelopeJS/payment-subscriptions/pull/89))
+- **deps:** Update dependency @antelopejs/tooling-configs to ~0.11.0 ([#90](https://github.com/AntelopeJS/payment-subscriptions/pull/90))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.2 ([#92](https://github.com/AntelopeJS/payment-subscriptions/pull/92))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.0.8
 
 [compare changes](https://github.com/AntelopeJS/payment-subscriptions/compare/v0.0.7...v0.0.8)

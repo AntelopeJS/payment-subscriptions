@@ -142,12 +142,9 @@ export async function CustomerRecords(
   provider: string,
 ): Promise<SubscriptionRecord[]> {
   return table()
+    .getAll(customer, "customer")
     .filter((record) =>
-      record
-        .key("customer")
-        .eq(customer)
-        .and(record.key("provider").eq(provider))
-        .and(record.key("phase").eq("live")),
+      record.key("provider").eq(provider).and(record.key("phase").eq("live")),
     )
     .orderBy("createdOrder", "desc")
     .run();

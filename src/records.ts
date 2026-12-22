@@ -71,6 +71,7 @@ interface Tables {
 
 const SCHEMA_ID = "payment-subscriptions";
 const NOT_DUE = null;
+const EARLIEST_DUE = Number.MIN_SAFE_INTEGER;
 
 const schema = new Schema<Tables>(SCHEMA_ID, {
   subscriptions: {
@@ -128,6 +129,7 @@ export async function DueRecordIds(
   limit: number,
 ): Promise<string[]> {
   const due = await table()
+    .between("dueAt", EARLIEST_DUE, now + 1)
     .filter((record) =>
       record.key("dueAt").ne(NOT_DUE).and(record.key("dueAt").le(now)),
     )

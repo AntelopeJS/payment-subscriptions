@@ -18,6 +18,7 @@ import type { Settings } from "./config";
 import type { ProviderSchedule } from "./schedule";
 import {
   DueRecordIds,
+  EnsureInstance,
   LoadRecord,
   MutateRecord,
   type RecordPatch,
@@ -131,6 +132,7 @@ export class Engine {
   }
 
   async sweep(): Promise<void> {
+    await EnsureInstance();
     const ids = await DueRecordIds(Now(), this.settings.batchSize);
     for (const id of ids) {
       await this.process(id);

@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.1.1
+
+[compare changes](https://github.com/AntelopeJS/payment-subscriptions/compare/v0.1.0...v0.1.1)
+
+### 🔥 Performance
+
+- Read a customer's subscriptions through the customer index ([#100](https://github.com/AntelopeJS/payment-subscriptions/pull/100))
+- Read due subscriptions through the dueAt index ([#101](https://github.com/AntelopeJS/payment-subscriptions/pull/101))
+
+### 🩹 Fixes
+
+- **records:** Create the default schema instance before the first read ([#102](https://github.com/AntelopeJS/payment-subscriptions/pull/102))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.7 ([#93](https://github.com/AntelopeJS/payment-subscriptions/pull/93))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.8 ([#95](https://github.com/AntelopeJS/payment-subscriptions/pull/95))
+- **deps:** Update antelopejs packages ([#96](https://github.com/AntelopeJS/payment-subscriptions/pull/96))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.9 ([#98](https://github.com/AntelopeJS/payment-subscriptions/pull/98))
+- **deps:** Update antelopejs packages ([#97](https://github.com/AntelopeJS/payment-subscriptions/pull/97))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.10 ([#99](https://github.com/AntelopeJS/payment-subscriptions/pull/99))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.1.0
 
 [compare changes](https://github.com/AntelopeJS/payment-subscriptions/compare/v0.0.8...v0.1.0)

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  CancelSubscription,
   GetSubscription,
   type Subscription,
 } from "@antelopejs/interface-subscriptions";
@@ -12,6 +13,7 @@ import {
   MINUTE_MS,
   SUITE_TIMEOUT,
   chargesMade,
+  key,
   newPayer,
   provider,
   subscribe,
@@ -23,6 +25,9 @@ import {
 const START = Date.UTC(2027, 8, 1, 6);
 const MONTH_LATER = Date.UTC(2027, 9, 1, 6);
 const RACING_SUBSCRIPTIONS = 25;
+const TIED_START = Date.UTC(2020, 0, 1, 6);
+const TIED_SUBSCRIPTIONS = 5;
+const TIED_BATCH = 2;
 
 function secondInstance(): Engine {
   const { settings, schedule } = Runtime();
@@ -177,6 +182,50 @@ describe("[fallback] instances that fall behind", function () {
         "the fresh engine claimed the renewal itself",
       );
       assert.equal(chargesMade(created.id).length, 2);
+    });
+  });
+});
+
+describe("[fallback] a batch smaller than a group due at once", function () {
+  this.timeout(SUITE_TIMEOUT);
+  const clock = useManualClock(TIED_START);
+
+  it("reaches every subscription of the group exactly once", async () => {
+    const created: Subscription[] = [];
+    for (let index = 0; index < TIED_SUBSCRIPTIONS; index += 1) {
+      created.push(await subscribe(await newPayer()));
+    }
+    const renewal = defined(created[0]).currentPeriodEnd;
+    for (const { id } of created) {
+      assert.equal(defined(await LoadRecord(id)).dueAt, renewal);
+    }
+
+    await withTriggerStopped(async () => {
+      const { settings, schedule } = Runtime();
+      const engine = new Engine(
+        { ...settings, batchSize: TIED_BATCH },
+        schedule,
+      );
+      clock.advanceTo(renewal);
+      for (let done = 0; done < TIED_SUBSCRIPTIONS; done += TIED_BATCH) {
+        await engine.sweep();
+        assert.equal(
+          engine.stats.claimed,
+          Math.min(done + TIED_BATCH, TIED_SUBSCRIPTIONS),
+        );
+      }
+      await engine.sweep();
+
+      assert.equal(engine.stats.claimed, TIED_SUBSCRIPTIONS);
+      for (const { id } of created) {
+        assert.equal(
+          (await GetSubscription(id)).currentPeriodStart,
+          renewal,
+          `${id} renewed`,
+        );
+        assert.equal(chargesMade(id).length, 2, `${id} charged once`);
+        await CancelSubscription(id, key(), "now");
+      }
     });
   });
 });

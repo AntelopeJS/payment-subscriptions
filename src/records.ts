@@ -71,6 +71,7 @@ interface Tables {
 
 const SCHEMA_ID = "payment-subscriptions";
 const NOT_DUE = null;
+const EARLIEST_DUE = Number.MIN_SAFE_INTEGER;
 
 const schema = new Schema<Tables>(SCHEMA_ID, {
   subscriptions: {
@@ -78,6 +79,25 @@ const schema = new Schema<Tables>(SCHEMA_ID, {
     indexes: { dueAt: {}, customer: {} },
   },
 });
+
+let defaultInstance: Promise<string> | undefined;
+
+/**
+ * Creates the default instance, which holds every record. A database module
+ * may refuse a query on an instance that was never created, and another module
+ * can call this one before `start()`, so each flow awaits this before its first
+ * read. It runs once per process, and again after a failure.
+ */
+export function EnsureInstance(): Promise<string> {
+  defaultInstance ??= schema
+    .createInstance()
+    .run()
+    .catch((error: unknown) => {
+      defaultInstance = undefined;
+      throw error;
+    });
+  return defaultInstance;
+}
 
 function table() {
   return schema.instance().table("subscriptions");
@@ -90,6 +110,7 @@ export function NewRevision(): string {
 export async function LoadRecord(
   id: string,
 ): Promise<SubscriptionRecord | undefined> {
+  await EnsureInstance();
   return (await table().get(id).run()) ?? undefined;
 }
 
@@ -128,6 +149,7 @@ export async function DueRecordIds(
   limit: number,
 ): Promise<string[]> {
   const due = await table()
+    .between("dueAt", EARLIEST_DUE, now + 1)
     .filter((record) =>
       record.key("dueAt").ne(NOT_DUE).and(record.key("dueAt").le(now)),
     )
@@ -141,13 +163,11 @@ export async function CustomerRecords(
   customer: string,
   provider: string,
 ): Promise<SubscriptionRecord[]> {
+  await EnsureInstance();
   return table()
+    .getAll(customer, "customer")
     .filter((record) =>
-      record
-        .key("customer")
-        .eq(customer)
-        .and(record.key("provider").eq(provider))
-        .and(record.key("phase").eq("live")),
+      record.key("provider").eq(provider).and(record.key("phase").eq("live")),
     )
     .orderBy("createdOrder", "desc")
     .run();

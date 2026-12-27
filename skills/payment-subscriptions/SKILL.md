@@ -57,6 +57,9 @@ modules: {
 - **The log line `renewal clock is polling|redis`** at start says which trigger
   is in use. Core 1.16.0 supports the published Redis scheduler through normal
   routing; a handler-registration failure logs a warning and falls back to polling.
+- **The clock runs once every required module has started**, so an event left
+  from a crash reaches the handlers they register in `construct()` or `start()`.
+  An optional module starts later and can miss it.
 - **An uncertain charge** retries with the pinned method and same key only
   strictly before persisted `attemptReplayUntil`. Verify retention for every
   account before setting `guaranteedReplayMs`; never assume Stripe's duration.

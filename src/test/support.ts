@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
+import { Events } from "@antelopejs/interface-core/modules";
 import {
   CreateCustomer,
   CreatePayment,
@@ -122,6 +123,7 @@ export async function withTriggerStopped(
     await work();
   } finally {
     await start();
+    Events.ModulesStarted.emit();
   }
 }
 

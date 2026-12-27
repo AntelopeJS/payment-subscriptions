@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { mock } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { Events } from "@antelopejs/interface-core/modules";
 import { Schema } from "@antelopejs/interface-database";
 import { DeleteCustomer } from "@antelopejs/interface-payment";
 import {
@@ -16,6 +18,7 @@ import {
 } from "@antelopejs/interface-subscriptions";
 
 import { Runtime } from "../runtime";
+import { start, stop } from "../index";
 import {
   DAY_MS,
   HOUR_MS,
@@ -42,6 +45,7 @@ import {
 const START = Date.UTC(2027, 5, 1, 9);
 const MONTH_LATER = Date.UTC(2027, 6, 1, 9);
 const SECONDARY = "secondary";
+const START_LAG_MS = 500;
 
 async function readSettlementTwice(clock: ManualClock): Promise<void> {
   for (const _read of [1, 2]) {
@@ -348,7 +352,35 @@ describe("[fallback] delivering events", function () {
 
 describe("[fallback] handing events to their handlers", function () {
   this.timeout(SUITE_TIMEOUT);
-  useManualClock(START);
+  const clock = useManualClock(START);
+
+  it("keeps an undelivered event for a handler registered while the project starts", async () => {
+    const seen: string[] = [];
+    await stop();
+    SubscriptionEvents.register("rejects", () => {
+      throw new Error("handler failed");
+    });
+    const created = await subscribe(await newPayer(), {
+      trialEnd: START + DAY_MS,
+    });
+    SubscriptionEvents.unregister("rejects");
+    clock.advance(Runtime().settings.errorBackoffMs);
+
+    await start();
+    await delay(START_LAG_MS);
+    await Runtime().engine.drain();
+    SubscriptionEvents.register("late", (event) => {
+      if (event.subscription.id === created.id) seen.push(event.type);
+    });
+    try {
+      Events.ModulesStarted.emit();
+      await delay(START_LAG_MS);
+      await Runtime().engine.drain();
+      assert.deepEqual(seen, ["subscription.created"]);
+    } finally {
+      SubscriptionEvents.unregister("late");
+    }
+  });
 
   it("hands each handler its own copy of the event", async () => {
     const seen: string[] = [];

@@ -12,6 +12,7 @@ import {
 
 import { Engine } from "../engine";
 import { LoadRecord } from "../records";
+import { Decide } from "../transitions";
 import { Runtime, SetRuntime } from "../runtime";
 import type { ProviderSchedule } from "../schedule";
 import {
@@ -192,6 +193,29 @@ describe("[fallback] what a charge carries and leaves behind", function () {
       clock.advanceTo(MONTH_LATER);
       await engine.process(created.id);
       assert.equal((await GetSubscription(created.id)).status, "past_due");
+    });
+  });
+
+  it("does not hold a cancelled subscription whose charge is known to be settling", async () => {
+    const payer = await newPayer();
+    const created = await subscribe(payer);
+    await UpdateSubscriptionPaymentMethod(
+      created.id,
+      await saveMethod(payer.customer, TOKENS.settlesLater),
+      key(),
+    );
+    await withTriggerStopped(async () => {
+      const { engine } = Runtime();
+      clock.advanceTo(MONTH_LATER);
+      const due = defined(await LoadRecord(created.id));
+      const decided = Decide(due, MONTH_LATER);
+      const outcome = await engine.perform(due, decided);
+      assert.equal(outcome.kind, "pending");
+      await CancelSubscription(created.id, key(), "now");
+      await engine.commit(due, decided, outcome);
+
+      const canceled = await GetSubscription(created.id);
+      assert.equal(canceled.vendorData?.reconciliationRequired, false);
     });
   });
 });

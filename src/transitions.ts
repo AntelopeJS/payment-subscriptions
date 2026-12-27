@@ -272,6 +272,8 @@ const ENDED_RULES: Record<OutcomeKind, EndedRule> = {
   }),
   pending: (_record, outcome, now, settings) => ({
     patch: {
+      attemptMethod: null,
+      reconciliationRequired: false,
       latestPayment: outcome.payment,
       pendingPayment: outcome.payment,
       nextActionAt: now + settings.settlementPollMs,

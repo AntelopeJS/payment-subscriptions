@@ -66,7 +66,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/mongodb",
-        version: "~1.9.0",
+        version: "~1.10.0",
       },
       config: { url: "REPLACE_VIA_ENV", database: "billing" },
     },

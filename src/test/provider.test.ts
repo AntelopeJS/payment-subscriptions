@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
+import { mock } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { Events } from "@antelopejs/interface-core/modules";
+import { Schema } from "@antelopejs/interface-database";
+import { DeleteCustomer } from "@antelopejs/interface-payment";
 import {
   CancelSubscription,
   CreateSubscription,
   GetSubscription,
   ListSubscriptions,
+  isInvalidSubscriptionRequestError,
+  isSubscriptionError,
   type SubscriptionEvent,
   SubscriptionEvents,
   SubscriptionNotFoundError,
@@ -11,6 +18,7 @@ import {
 } from "@antelopejs/interface-subscriptions";
 
 import { Runtime } from "../runtime";
+import { start, stop } from "../index";
 import {
   DAY_MS,
   HOUR_MS,
@@ -30,12 +38,14 @@ import {
   settleOn,
   subscribe,
   useManualClock,
+  withTriggerStopped,
   defined,
 } from "./support";
 
 const START = Date.UTC(2027, 5, 1, 9);
 const MONTH_LATER = Date.UTC(2027, 6, 1, 9);
 const SECONDARY = "secondary";
+const START_LAG_MS = 500;
 
 async function readSettlementTwice(clock: ManualClock): Promise<void> {
   for (const _read of [1, 2]) {
@@ -141,6 +151,56 @@ describe("[fallback] a provider that cannot be reached", function () {
     assert.equal(renewed.status, "active");
     const charged = defined(chargesMade(created.id).at(-1));
     assert.equal(charged.idempotencyKey, attempted[0].idempotencyKey);
+  });
+
+  it("rejects the replay of a declined creation with a subscription error", async () => {
+    const request = monthly(await newPayer(TOKENS.declinesOffSession));
+    const operation = key();
+    await assert.rejects(CreateSubscription(request, operation));
+
+    provider.setUnreachable(true);
+    await assert.rejects(
+      CreateSubscription(request, operation),
+      isSubscriptionError,
+    );
+  });
+});
+
+describe("[fallback] a method change for a customer that no longer exists", function () {
+  this.timeout(SUITE_TIMEOUT);
+  useManualClock(START);
+
+  it("is an invalid request, not a provider failure", async () => {
+    const payer = await newPayer();
+    const created = await subscribe(payer);
+    await DeleteCustomer(payer.customer, key());
+
+    await assert.rejects(
+      UpdateSubscriptionPaymentMethod(created.id, payer.paymentMethod, key()),
+      isInvalidSubscriptionRequestError,
+    );
+  });
+});
+
+describe("[fallback] a database that cannot be read", function () {
+  this.timeout(SUITE_TIMEOUT);
+  useManualClock(START);
+
+  it("reports the failure instead of a missing subscription", async () => {
+    const created = await subscribe(await newPayer());
+
+    await withTriggerStopped(async () => {
+      const outage = mock.method(Schema.prototype, "instance", () => {
+        throw new Error("the database is down");
+      });
+      try {
+        await assert.rejects(GetSubscription(created.id), {
+          message: "the database is down",
+        });
+      } finally {
+        outage.mock.restore();
+      }
+    });
   });
 });
 
@@ -286,6 +346,58 @@ describe("[fallback] delivering events", function () {
     } finally {
       releaseHandler();
       SubscriptionEvents.unregister("slow");
+    }
+  });
+});
+
+describe("[fallback] handing events to their handlers", function () {
+  this.timeout(SUITE_TIMEOUT);
+  const clock = useManualClock(START);
+
+  it("keeps an undelivered event for a handler registered while the project starts", async () => {
+    const seen: string[] = [];
+    await stop();
+    SubscriptionEvents.register("rejects", () => {
+      throw new Error("handler failed");
+    });
+    const created = await subscribe(await newPayer(), {
+      trialEnd: START + DAY_MS,
+    });
+    SubscriptionEvents.unregister("rejects");
+    clock.advance(Runtime().settings.errorBackoffMs);
+
+    await start();
+    await delay(START_LAG_MS);
+    await Runtime().engine.drain();
+    SubscriptionEvents.register("late", (event) => {
+      if (event.subscription.id === created.id) seen.push(event.type);
+    });
+    try {
+      Events.ModulesStarted.emit();
+      await delay(START_LAG_MS);
+      await Runtime().engine.drain();
+      assert.deepEqual(seen, ["subscription.created"]);
+    } finally {
+      SubscriptionEvents.unregister("late");
+    }
+  });
+
+  it("hands each handler its own copy of the event", async () => {
+    const seen: string[] = [];
+    SubscriptionEvents.register("mutates", (event) => {
+      event.subscription.reference = "overwritten";
+    });
+    SubscriptionEvents.register("reads", (event) => {
+      seen.push(event.subscription.reference);
+    });
+    try {
+      const created = await subscribe(await newPayer(), {
+        trialEnd: START + DAY_MS,
+      });
+      assert.deepEqual(seen, [created.reference]);
+    } finally {
+      SubscriptionEvents.unregister("mutates");
+      SubscriptionEvents.unregister("reads");
     }
   });
 });

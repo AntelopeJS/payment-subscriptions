@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "payment-subscriptions-guaranteed-replay",
+      "area": "framework",
+      "style": "clean",
+      "prompt": "Which setting of @antelopejs/payment-subscriptions lets a renewal be retried after the payment provider timed out, and what is its default?",
+      "expect": {
+        "skills": ["payment-subscriptions"],
+        "acceptable": ["antelopejs", "managing-subscriptions"],
+        "mustMention": ["guaranteedReplayMs"]
+      }
+    },
+    {
+      "id": "payment-subscriptions-stuck-renewal-casual",
+      "area": "framework",
+      "style": "casual",
+      "prompt": "a sub on our payment-subscriptions module just stopped renewing after the provider went down, log says reconciliation required, what do i do",
+      "expect": {
+        "skills": ["payment-subscriptions"],
+        "acceptable": ["antelopejs", "managing-subscriptions"],
+        "mustMention": ["reconciliationRequired"]
+      }
+    },
+    {
+      "id": "payment-subscriptions-cancel-neighbour",
+      "area": "framework",
+      "style": "clean",
+      "prompt": "How do I cancel a customer's subscription at the end of the paid period from my AntelopeJS module?",
+      "expect": {
+        "skills": ["managing-subscriptions"],
+        "acceptable": ["antelopejs", "ajs-consume-interface"],
+        "avoid": ["payment-subscriptions"]
+      }
+    }
+  ]
+}

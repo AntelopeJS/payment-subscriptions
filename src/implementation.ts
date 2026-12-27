@@ -32,6 +32,7 @@ const WRITE_ATTEMPTS = 5;
 const REMEMBERED_OPERATIONS = 50;
 const CREATION_WAIT_MS = 15_000;
 const CREATION_POLL_MS = 100;
+const SUBSCRIPTION_ID = /^sub_[\da-f]{32}$/;
 
 function providerKey(provider: string | undefined): string {
   return provider ?? "";
@@ -51,7 +52,7 @@ async function loadLive(
   id: string,
   provider: string | undefined,
 ): Promise<SubscriptionRecord> {
-  const record = await LoadRecord(id).catch(() => undefined);
+  const record = SUBSCRIPTION_ID.test(id) ? await LoadRecord(id) : undefined;
   if (
     !record ||
     record.phase !== "live" ||
@@ -134,7 +135,9 @@ async function refusalOf(
   provider: string | undefined,
 ): Promise<SubscriptionError> {
   if (payment !== null) {
-    return new SubscriptionPaymentError(await GetPayment(payment, provider));
+    return new SubscriptionPaymentError(
+      await wrappingProviderFailure(GetPayment(payment, provider)),
+    );
   }
   return new InvalidSubscriptionRequestError(
     `The payment provider refused to charge ${record.paymentMethod}: ${reason ?? "no reason given"}`,
@@ -334,7 +337,11 @@ async function UpdateSubscriptionPaymentMethod(
   return changeLive(id, idempotencyKey, provider, async (record) => {
     assertNotEnded(record);
     const saved = await wrappingProviderFailure(
-      ListPaymentMethods(record.customer, provider),
+      ListPaymentMethods(record.customer, provider).catch((error: unknown) => {
+        if (IsPaymentError(error) && error.name === "CustomerNotFoundError")
+          return [];
+        throw error;
+      }),
     );
     if (!saved.some((method) => method.id === paymentMethod)) {
       throw new InvalidSubscriptionRequestError(

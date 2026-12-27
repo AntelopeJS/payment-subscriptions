@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { mock } from "node:test";
 import { GetClient } from "@antelopejs/interface-redis";
 import { runTasks } from "@antelopejs/interface-redis-scheduler";
 import { setTimeout as delay } from "node:timers/promises";
@@ -7,10 +8,13 @@ import {
   type Subscription,
 } from "@antelopejs/interface-subscriptions";
 
+import { Engine } from "../engine";
 import { Runtime } from "../runtime";
 import { ActiveClock } from "../index";
+import { ChooseTrigger } from "../triggers";
 import {
   CLOCK_UNDER_TEST,
+  DAY_MS,
   SUITE_TIMEOUT,
   chargesMade,
   newPayer,
@@ -70,6 +74,22 @@ describe("[fallback] the renewal clock without Redis", function () {
       `still ${renewed.status} after the trial ended`,
     );
     assert.equal(chargesMade(created.id).length, 1);
+  });
+
+  it("does not sweep without pause when the interval is longer than a timer can hold", async () => {
+    const { settings, schedule } = Runtime();
+    const engine = new Engine(settings, schedule);
+    const sweep = mock.method(engine, "sweep", () => Promise.resolve());
+    const trigger = await ChooseTrigger(engine, {
+      ...settings,
+      pollIntervalMs: 30 * DAY_MS,
+    });
+
+    trigger.start();
+    await delay(POLL_MS);
+    await trigger.stop();
+
+    assert.equal(sweep.mock.callCount(), 1);
   });
 });
 

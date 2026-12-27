@@ -12,6 +12,7 @@ const REDIS_INTERFACE = "@antelopejs/interface-redis";
 const SCHEDULER_INTERFACE = "@antelopejs/interface-redis-scheduler";
 const HANDLER_NAME = "payment-subscriptions";
 const LISTENER_STOP_TIMEOUT_MS = 2_000;
+const MAX_TIMER_MS = 2 ** 31 - 1;
 
 export interface Trigger {
   readonly kind: "polling" | "redis";
@@ -31,7 +32,10 @@ class Sweeper {
 
   start(): void {
     this.tick();
-    this.timer = setInterval(() => this.tick(), this.intervalMs);
+    this.timer = setInterval(
+      () => this.tick(),
+      Math.min(this.intervalMs, MAX_TIMER_MS),
+    );
     this.timer.unref();
   }
 

@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { PaymentError } from "@antelopejs/interface-payment";
 import {
+  CancelSubscription,
   CreateSubscription,
+  GetSubscription,
   ListSubscriptions,
   type SubscriptionRequest,
+  UpdateSubscriptionPaymentMethod,
   isInvalidSubscriptionRequestError,
 } from "@antelopejs/interface-subscriptions";
 
@@ -12,18 +15,23 @@ import { LoadRecord } from "../records";
 import { Runtime, SetRuntime } from "../runtime";
 import type { ProviderSchedule } from "../schedule";
 import {
+  DAY_MS,
   SUITE_TIMEOUT,
+  TOKENS,
   chargesMade,
   defined,
   key,
   monthly,
   newPayer,
   provider,
+  saveMethod,
+  subscribe,
   useManualClock,
   withTriggerStopped,
 } from "./support";
 
 const START = Date.UTC(2031, 0, 1);
+const WEEK_LATER = START + 7 * DAY_MS;
 const MONTH_LATER = Date.UTC(2031, 1, 1);
 
 type FirstCharge = "times out" | "is declined";
@@ -122,4 +130,40 @@ describe("[fallback] a period too long to have an end date", function () {
       .filter((entry) => entry.request.reference === request.reference);
     assert.equal(charged.length, 0);
   });
+});
+
+describe("[fallback] a past_due subscription set to end at period end", function () {
+  this.timeout(SUITE_TIMEOUT);
+  const clock = useManualClock(START);
+  const renewals = [WEEK_LATER, WEEK_LATER + DAY_MS, WEEK_LATER + 4 * DAY_MS];
+
+  for (const cancelAt of [1, 3]) {
+    it(`ends on time when cancelled after failed charge ${cancelAt}`, async () => {
+      const payer = await newPayer();
+      const created = await subscribe(payer, { interval: "week" });
+      await UpdateSubscriptionPaymentMethod(
+        created.id,
+        await saveMethod(payer.customer, TOKENS.declinesOffSession),
+        key(),
+      );
+      await withTriggerStopped(async () => {
+        const { engine } = Runtime();
+        for (const [index, at] of renewals.entries()) {
+          clock.advanceTo(at);
+          await engine.process(created.id);
+          if (index + 1 === cancelAt)
+            await CancelSubscription(created.id, key(), "period_end");
+        }
+        const periodEnd = WEEK_LATER + 7 * DAY_MS;
+        clock.advanceTo(periodEnd);
+        await engine.process(created.id);
+
+        const ended = await GetSubscription(created.id);
+        assert.equal(ended.status, "canceled");
+        assert.equal(ended.endedAt, periodEnd);
+        assert.equal(ended.endReason, "requested");
+        assert.equal(chargesMade(created.id).length, 1 + renewals.length);
+      });
+    });
+  }
 });

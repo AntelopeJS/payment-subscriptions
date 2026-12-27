@@ -330,7 +330,16 @@ const CANCELLATIONS: Record<CancellationTiming, Change> = {
     const ended = { ...record, ...patch };
     return { patch, events: [RaiseEvent(ended, "subscription.canceled", now)] };
   },
-  period_end: () => ({ patch: { cancelAtPeriodEnd: true }, events: [] }),
+  period_end: (record) => ({
+    patch: {
+      cancelAtPeriodEnd: true,
+      nextActionAt:
+        record.nextActionAt === null
+          ? null
+          : Math.min(record.nextActionAt, record.currentPeriodEnd),
+    },
+    events: [],
+  }),
 };
 
 async function CancelSubscription(

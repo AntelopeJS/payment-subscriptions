@@ -25,6 +25,7 @@ import {
   CustomerRecords,
   InsertRecord,
   LoadRecord,
+  type RecordPatch,
   type SubscriptionRecord,
 } from "./records";
 
@@ -79,45 +80,63 @@ async function wrappingProviderFailure<Result>(
   }
 }
 
+/**
+ * Ends a creation that made no subscription, unless its lease expired and
+ * another call took the record over. Returns whether this call ended it.
+ */
+async function abandonCreation(
+  claimed: SubscriptionRecord,
+  patch: RecordPatch,
+): Promise<boolean> {
+  const current = await LoadRecord(claimed._id);
+  if (
+    current?.phase !== "creating" ||
+    current.leaseOwner !== claimed.leaseOwner ||
+    current.leaseUntil !== claimed.leaseUntil
+  )
+    return false;
+  const written = await Runtime().engine.write(current, {
+    ...patch,
+    leaseOwner: null,
+    leaseUntil: 0,
+  });
+  return written !== undefined;
+}
+
 async function completeCreation(
   record: SubscriptionRecord,
   provider: string | undefined,
-) {
+): Promise<Subscription> {
   const { engine } = Runtime();
   const decided = Decide(record, Now());
   const outcome = await wrappingProviderFailure(
     engine.perform(record, decided),
   );
   if (outcome.kind === "error") {
-    const current = await LoadRecord(record._id);
-    if (current)
-      await engine.write(current, { leaseOwner: null, leaseUntil: 0 });
+    if (!(await abandonCreation(record, {})))
+      return replayCreation(record._id, provider);
     throw new SubscriptionError(
       "The payment provider could not be reached; replay the idempotency key to retry",
     );
   }
   if (outcome.kind === "reconcile") {
-    const current = await LoadRecord(record._id);
-    if (current)
-      await engine.write(current, {
-        reconciliationRequired: true,
-        nextActionAt: null,
-        dueAt: null,
-        leaseOwner: null,
-        leaseUntil: 0,
-      });
+    const isHeld = await abandonCreation(record, {
+      reconciliationRequired: true,
+      nextActionAt: null,
+      dueAt: null,
+    });
+    if (!isHeld) return replayCreation(record._id, provider);
     throw new SubscriptionError(
       `Subscription ${record._id} requires reconciliation; charge replay protection unavailable or expired`,
     );
   }
   if (outcome.kind === "failed") {
-    await engine.write((await LoadRecord(record._id)) ?? record, {
+    const isRefused = await abandonCreation(record, {
       phase: "refused",
       refusedPayment: outcome.payment,
       refusal: outcome.reason ?? null,
-      leaseOwner: null,
-      leaseUntil: 0,
     });
+    if (!isRefused) return replayCreation(record._id, provider);
     throw await refusalOf(record, outcome.payment, outcome.reason, provider);
   }
   const live = await engine.commit(record, decided, outcome, {

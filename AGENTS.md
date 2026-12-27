@@ -10,12 +10,12 @@ The AntelopeJS module `@antelopejs/payment-subscriptions`. It implements `@antel
 
 ## Versioning
 
-The interface packages are `dependencies` with ranges, and `@antelopejs/interface-redis` and `@antelopejs/interface-redis-scheduler` are `optionalDependencies`, so the module starts without Redis. The README compatibility table mirrors both blocks (`docs-compat` markers); change it with the ranges. `@antelopejs/core` is `~1.24.0`: the suite verifies Redis routing under that version. Recheck it when you bump it.
+The interface packages are `dependencies` with ranges, and `@antelopejs/interface-redis` and `@antelopejs/interface-redis-scheduler` are `optionalDependencies`, so the module starts without Redis. The README compatibility table mirrors both blocks (`docs-compat` markers); change it with the ranges. `@antelopejs/core` is `~1.27.0`: the suite verifies Redis routing under that version. Recheck it when you bump it.
 
 ## Tests
 
 - `pnpm test` builds `dist` once, then runs the suite twice: `test:polling`, then `test:redis` (`ANTELOPE_SUBSCRIPTIONS_TEST_CLOCK=redis`). The test project starts an in-memory MongoDB 8.0.8 (`mongodb-memory-server-core`) and, for the Redis run, Redis 8.10.2 (`redis-memory-server`); MongoDB downloads its binary on first use, and `redis-memory-server` downloads the Redis source and compiles `redis-server` into `~/.cache/redis-binaries/<version>` the first time a machine runs it (a parallel `make`, shared by every worktree; CI caches that folder, so a Redis bump changes the version in `src/test/antelope.test.ts` and in `cache-paths` of `.github/workflows/ci.yml` together), so the first run needs network access, `make` and a C compiler. Running `test:polling` or `test:redis` alone needs a built `dist`.
-- `pnpm run checks` does not run the documentation check on `README.md` and `docs/`. CI runs it through the `docs-files` and `docs-typescript-project` inputs in `.github/workflows/ci.yml`, which also type-check the code examples against `docs/tsconfig.json`. To run it locally, clone `AntelopeJS/tooling-configs` at `v0.0.9` (the ref ci-node pins), run `npm ci --prefix actions/docs --omit=dev`, then run `node <clone>/actions/docs/check.mjs --files "$(printf 'README.md\ndocs')" --typescript-project docs/tsconfig.json` from this repository.
+- `pnpm run checks` ends with `pnpm run ci:gates`, the shared CI gates. Its documentation check covers `README.md` and `docs/` through the `docs-files` and `docs-typescript-project` inputs of `.github/workflows/ci.yml`, and type-checks the code examples against `docs/tsconfig.json`. To run that check alone, run `npx -y github:AntelopeJS/.github#v2 docs`.
 
 ## Shipped files
 

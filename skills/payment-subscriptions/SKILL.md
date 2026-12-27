@@ -55,8 +55,8 @@ modules: {
   with different attempts are deliberate retries, not duplicates.
 - **Late renewal without Redis** is expected up to `pollIntervalMs`.
 - **The log line `renewal clock is polling|redis`** at start says which trigger
-  is in use. Core 1.16.0 supports the published Redis scheduler through normal
-  routing; a handler-registration failure logs a warning and falls back to polling.
+  is in use. A handler-registration failure logs a warning and falls back to
+  polling.
 - **The clock runs once every required module has started**, so an event left
   from a crash reaches the handlers they register in `construct()` or `start()`.
   An optional module starts later and can miss it.

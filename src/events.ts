@@ -48,7 +48,9 @@ async function deliverOne(event: StoredEvent): Promise<boolean> {
   };
   if (event.payment !== null) delivered.payment = event.payment;
   const outcomes = await Promise.allSettled(
-    [...handlers.values()].map(async (handler) => handler(delivered)),
+    [...handlers.values()].map(async (handler) =>
+      handler(structuredClone(delivered)),
+    ),
   );
   return outcomes.every((outcome) => outcome.status === "fulfilled");
 }

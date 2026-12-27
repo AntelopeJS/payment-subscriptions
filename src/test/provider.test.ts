@@ -345,3 +345,27 @@ describe("[fallback] delivering events", function () {
     }
   });
 });
+
+describe("[fallback] handing events to their handlers", function () {
+  this.timeout(SUITE_TIMEOUT);
+  useManualClock(START);
+
+  it("hands each handler its own copy of the event", async () => {
+    const seen: string[] = [];
+    SubscriptionEvents.register("mutates", (event) => {
+      event.subscription.reference = "overwritten";
+    });
+    SubscriptionEvents.register("reads", (event) => {
+      seen.push(event.subscription.reference);
+    });
+    try {
+      const created = await subscribe(await newPayer(), {
+        trialEnd: START + DAY_MS,
+      });
+      assert.deepEqual(seen, [created.reference]);
+    } finally {
+      SubscriptionEvents.unregister("mutates");
+      SubscriptionEvents.unregister("reads");
+    }
+  });
+});

@@ -16,6 +16,7 @@ import {
 import { Now } from "./clock";
 import { IsPaymentError } from "./payment-error";
 import { Finalize } from "./engine";
+import { PeriodBoundary } from "./calendar";
 import { Runtime } from "./runtime";
 import { ToSubscription } from "./view";
 import { InitialRecord } from "./initial";
@@ -216,6 +217,15 @@ async function replayCreation(
   return resumeCreation(record, provider);
 }
 
+function assertPeriodHasEnd(record: SubscriptionRecord): void {
+  const { anchor, interval, intervalCount } = record;
+  if (Number.isFinite(PeriodBoundary(anchor, interval, intervalCount, 1)))
+    return;
+  throw new InvalidSubscriptionRequestError(
+    `A period of ${intervalCount} ${interval} ends after the last date the module can represent`,
+  );
+}
+
 async function CreateSubscription(
   request: SubscriptionRequest,
   idempotencyKey: string,
@@ -233,6 +243,7 @@ async function CreateSubscription(
     instanceId: engine.instanceId,
     settings,
   });
+  assertPeriodHasEnd(record);
   record.providerReference =
     (await wrappingProviderFailure(
       schedule.register(ToSubscription(record), provider),

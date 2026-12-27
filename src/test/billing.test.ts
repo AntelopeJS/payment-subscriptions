@@ -4,6 +4,7 @@ import {
   CreateSubscription,
   ListSubscriptions,
   type SubscriptionRequest,
+  isInvalidSubscriptionRequestError,
 } from "@antelopejs/interface-subscriptions";
 
 import { Engine } from "../engine";
@@ -17,6 +18,7 @@ import {
   key,
   monthly,
   newPayer,
+  provider,
   useManualClock,
   withTriggerStopped,
 } from "./support";
@@ -99,4 +101,25 @@ describe("[fallback] a creation that another instance finished first", function 
       });
     });
   }
+});
+
+describe("[fallback] a period too long to have an end date", function () {
+  this.timeout(SUITE_TIMEOUT);
+  useManualClock(START);
+
+  it("is refused before the payer is charged", async () => {
+    const request = monthly(await newPayer(), {
+      interval: "year",
+      intervalCount: 300_000,
+    });
+
+    await assert.rejects(
+      CreateSubscription(request, key()),
+      isInvalidSubscriptionRequestError,
+    );
+    const charged = provider
+      .ledger()
+      .filter((entry) => entry.request.reference === request.reference);
+    assert.equal(charged.length, 0);
+  });
 });

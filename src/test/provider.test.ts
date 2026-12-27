@@ -6,6 +6,7 @@ import {
   CreateSubscription,
   GetSubscription,
   ListSubscriptions,
+  isSubscriptionError,
   type SubscriptionEvent,
   SubscriptionEvents,
   SubscriptionNotFoundError,
@@ -144,6 +145,18 @@ describe("[fallback] a provider that cannot be reached", function () {
     assert.equal(renewed.status, "active");
     const charged = defined(chargesMade(created.id).at(-1));
     assert.equal(charged.idempotencyKey, attempted[0].idempotencyKey);
+  });
+
+  it("rejects the replay of a declined creation with a subscription error", async () => {
+    const request = monthly(await newPayer(TOKENS.declinesOffSession));
+    const operation = key();
+    await assert.rejects(CreateSubscription(request, operation));
+
+    provider.setUnreachable(true);
+    await assert.rejects(
+      CreateSubscription(request, operation),
+      isSubscriptionError,
+    );
   });
 });
 

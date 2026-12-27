@@ -135,7 +135,9 @@ async function refusalOf(
   provider: string | undefined,
 ): Promise<SubscriptionError> {
   if (payment !== null) {
-    return new SubscriptionPaymentError(await GetPayment(payment, provider));
+    return new SubscriptionPaymentError(
+      await wrappingProviderFailure(GetPayment(payment, provider)),
+    );
   }
   return new InvalidSubscriptionRequestError(
     `The payment provider refused to charge ${record.paymentMethod}: ${reason ?? "no reason given"}`,

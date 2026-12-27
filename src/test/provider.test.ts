@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mock } from "node:test";
+import { Schema } from "@antelopejs/interface-database";
 import {
   CancelSubscription,
   CreateSubscription,
@@ -30,6 +32,7 @@ import {
   settleOn,
   subscribe,
   useManualClock,
+  withTriggerStopped,
   defined,
 } from "./support";
 
@@ -141,6 +144,28 @@ describe("[fallback] a provider that cannot be reached", function () {
     assert.equal(renewed.status, "active");
     const charged = defined(chargesMade(created.id).at(-1));
     assert.equal(charged.idempotencyKey, attempted[0].idempotencyKey);
+  });
+});
+
+describe("[fallback] a database that cannot be read", function () {
+  this.timeout(SUITE_TIMEOUT);
+  useManualClock(START);
+
+  it("reports the failure instead of a missing subscription", async () => {
+    const created = await subscribe(await newPayer());
+
+    await withTriggerStopped(async () => {
+      const outage = mock.method(Schema.prototype, "instance", () => {
+        throw new Error("the database is down");
+      });
+      try {
+        await assert.rejects(GetSubscription(created.id), {
+          message: "the database is down",
+        });
+      } finally {
+        outage.mock.restore();
+      }
+    });
   });
 });
 

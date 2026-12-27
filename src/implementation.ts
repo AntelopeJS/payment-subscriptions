@@ -32,6 +32,7 @@ const WRITE_ATTEMPTS = 5;
 const REMEMBERED_OPERATIONS = 50;
 const CREATION_WAIT_MS = 15_000;
 const CREATION_POLL_MS = 100;
+const SUBSCRIPTION_ID = /^sub_[\da-f]{32}$/;
 
 function providerKey(provider: string | undefined): string {
   return provider ?? "";
@@ -51,7 +52,7 @@ async function loadLive(
   id: string,
   provider: string | undefined,
 ): Promise<SubscriptionRecord> {
-  const record = await LoadRecord(id).catch(() => undefined);
+  const record = SUBSCRIPTION_ID.test(id) ? await LoadRecord(id) : undefined;
   if (
     !record ||
     record.phase !== "live" ||

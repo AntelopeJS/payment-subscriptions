@@ -1,4 +1,4 @@
-import type { PaymentStatus } from "@antelopejs/interface-payment";
+import type { Payment, PaymentStatus } from "@antelopejs/interface-payment";
 
 import { RaiseEvent } from "./events";
 import type { Settings } from "./config";
@@ -26,6 +26,7 @@ export interface Outcome {
   kind: OutcomeKind;
   payment: string | null;
   reason?: string;
+  reported?: Payment;
 }
 
 export interface Transition {

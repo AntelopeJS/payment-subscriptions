@@ -254,7 +254,11 @@ export class Engine {
     }
     try {
       const payment = await this.settleOrCharge(record, decided);
-      return { kind: RESULT_OF_PAYMENT[payment.status], payment: payment.id };
+      return {
+        kind: RESULT_OF_PAYMENT[payment.status],
+        payment: payment.id,
+        reported: payment,
+      };
     } catch (error) {
       if (!IsPaymentError(error)) throw error;
       const kind = isRefusal(error)

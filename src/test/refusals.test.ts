@@ -1,15 +1,19 @@
 import assert from "node:assert/strict";
-import { DetachPaymentMethod } from "@antelopejs/interface-payment";
+import {
+  DetachPaymentMethod,
+  type Payment,
+} from "@antelopejs/interface-payment";
 import {
   CancelSubscription,
   CreateSubscription,
   GetSubscription,
   InvalidSubscriptionRequestError,
   UpdateSubscriptionPaymentMethod,
+  isSubscriptionPaymentError,
 } from "@antelopejs/interface-subscriptions";
 
 import { Engine } from "../engine";
-import { Runtime } from "../runtime";
+import { Runtime, SetRuntime } from "../runtime";
 import { LoadRecord } from "../records";
 import { Decide } from "../transitions";
 import type { ProviderSchedule } from "../schedule";
@@ -20,6 +24,7 @@ import {
   TOKENS,
   chargesMade,
   key,
+  monthly,
   newPayer,
   provider,
   quiesce,
@@ -183,6 +188,73 @@ describe("[fallback] a charge in doubt", function () {
       "next renewal",
     );
     assert.equal(chargesMade(created.id)[2].request.paymentMethod, replacement);
+  });
+});
+
+describe("[fallback] the payment a declined creation reports", function () {
+  this.timeout(SUITE_TIMEOUT);
+  useManualClock(START);
+
+  afterEach(() => {
+    provider.setUnreachable(false);
+    provider.setLosesResponses(false);
+  });
+
+  async function withDecline(
+    answer: (payment: Payment) => Payment,
+    work: () => Promise<void>,
+  ): Promise<void> {
+    const original = Runtime();
+    const schedule: ProviderSchedule = {
+      ...original.schedule,
+      charge: async (charge) => answer(await original.schedule.charge(charge)),
+    };
+    const engine = new Engine(original.settings, schedule);
+    SetRuntime({ ...original, engine, schedule });
+    try {
+      await work();
+    } finally {
+      SetRuntime(original);
+    }
+  }
+
+  it("is the declined payment, even when the provider stops answering after the decline", async () => {
+    const payer = await newPayer(TOKENS.declinesOffSession);
+    let declined: Payment | undefined;
+    const thenGoDown = (payment: Payment) => {
+      declined = payment;
+      provider.setUnreachable(true);
+      return payment;
+    };
+
+    await withDecline(thenGoDown, () =>
+      assert.rejects(CreateSubscription(monthly(payer), key()), (error) => {
+        assert.ok(isSubscriptionPaymentError(error), String(error));
+        assert.equal(error.payment.status, "failed");
+        assert.deepEqual(error.payment, declined);
+        return true;
+      }),
+    );
+  });
+
+  it("is the payment's current state when a resumed creation replays an outdated decline", async () => {
+    const request = monthly(await newPayer());
+    const operation = key();
+    provider.setLosesResponses(true);
+    await assert.rejects(CreateSubscription(request, operation));
+    provider.setLosesResponses(false);
+    const outdated = (payment: Payment): Payment => ({
+      ...payment,
+      status: "failed",
+    });
+
+    await withDecline(outdated, () =>
+      assert.rejects(CreateSubscription(request, operation), (error) => {
+        assert.ok(isSubscriptionPaymentError(error), String(error));
+        assert.equal(error.payment.status, "succeeded");
+        return true;
+      }),
+    );
   });
 });
 

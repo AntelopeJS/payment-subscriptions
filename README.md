@@ -66,7 +66,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/mongodb",
-        version: "~1.9.0",
+        version: "~1.10.0",
       },
       config: { url: "REPLACE_VIA_ENV", database: "billing" },
     },
@@ -162,11 +162,11 @@ version that `devDependencies` pins.
 
 | Package                                 | Supported | Tested with |
 | --------------------------------------- | --------- | ----------- |
-| `@antelopejs/interface-core`            | `~0.5.1`  | `0.5.5`     |
-| `@antelopejs/interface-database`        | `~0.4.4`  | `0.4.7`     |
+| `@antelopejs/interface-core`            | `~0.5.1`  | `0.5.6`     |
+| `@antelopejs/interface-database`        | `~0.4.4`  | `0.4.8`     |
 | `@antelopejs/interface-payment`         | `~0.2.1`  | `0.2.4`     |
 | `@antelopejs/interface-redis`           | `~0.1.0`  | `0.1.0`     |
-| `@antelopejs/interface-redis-scheduler` | `~0.1.0`  | `0.1.0`     |
+| `@antelopejs/interface-redis-scheduler` | `~0.1.0`  | `0.1.1`     |
 | `@antelopejs/interface-subscriptions`   | `~0.1.2`  | `0.1.6`     |
 
 <!-- antelopejs-docs-compat:end -->

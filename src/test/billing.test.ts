@@ -167,3 +167,15 @@ describe("[fallback] a past_due subscription set to end at period end", function
     });
   }
 });
+
+describe("[fallback] what a charge carries and leaves behind", function () {
+  this.timeout(SUITE_TIMEOUT);
+  useManualClock(START);
+
+  it("shows the payer the description of the subscription", async () => {
+    const created = await subscribe(await newPayer(), {
+      description: "Pro plan",
+    });
+    assert.equal(chargesMade(created.id)[0].request.description, "Pro plan");
+  });
+});

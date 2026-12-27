@@ -277,6 +277,7 @@ export class Engine {
         ...ToSubscription(record),
         paymentMethod: record.attemptMethod ?? record.paymentMethod,
       },
+      description: record.description ?? undefined,
       provider: providerOf(record),
       providerReference: record.providerReference ?? undefined,
       idempotencyKey: ChargeKey(record, decided),

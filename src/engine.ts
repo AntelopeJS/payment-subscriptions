@@ -43,7 +43,9 @@ const REFUSALS = [
 ];
 
 function isRefusal(error: PaymentError): boolean {
-  return REFUSALS.some((refusal) => error instanceof refusal);
+  return REFUSALS.some(
+    (refusal) => error instanceof refusal || error.name === refusal.name,
+  );
 }
 
 function replayExpired(record: SubscriptionRecord): boolean {

@@ -170,12 +170,28 @@ describe("[fallback] a past_due subscription set to end at period end", function
 
 describe("[fallback] what a charge carries and leaves behind", function () {
   this.timeout(SUITE_TIMEOUT);
-  useManualClock(START);
+  const clock = useManualClock(START);
 
   it("shows the payer the description of the subscription", async () => {
     const created = await subscribe(await newPayer(), {
       description: "Pro plan",
     });
     assert.equal(chargesMade(created.id)[0].request.description, "Pro plan");
+  });
+
+  it("counts a refusal from another copy of the payment interface as a decline", async () => {
+    const created = await subscribe(await newPayer());
+    await withTriggerStopped(async () => {
+      const { settings, schedule } = Runtime();
+      const refusal = new PaymentError("No such payment method: pm_gone");
+      refusal.name = "CustomerNotFoundError";
+      const engine = new Engine(settings, {
+        ...schedule,
+        charge: () => Promise.reject(refusal),
+      });
+      clock.advanceTo(MONTH_LATER);
+      await engine.process(created.id);
+      assert.equal((await GetSubscription(created.id)).status, "past_due");
+    });
   });
 });

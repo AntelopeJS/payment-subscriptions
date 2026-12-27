@@ -148,8 +148,9 @@ const succeeded: Rule = (record, decided, outcome, now) => {
 };
 
 const failed: Rule = (record, decided, outcome, now, settings) => {
+  const unpaid = period(record, decided.periodIndex);
   const base: RecordPatch = {
-    ...period(record, decided.periodIndex),
+    ...unpaid,
     pendingPayment: null,
     attemptMethod: null,
     attemptStartedAt: null,
@@ -175,11 +176,14 @@ const failed: Rule = (record, decided, outcome, now, settings) => {
       { payment: outcome.payment, occurrence },
     );
   }
+  const retryAt = now + retryDelay;
   const retry = {
     ...base,
     status: "past_due" as const,
     attempt: decided.attempt + 1,
-    nextActionAt: now + retryDelay,
+    nextActionAt: record.cancelAtPeriodEnd
+      ? Math.min(retryAt, unpaid.currentPeriodEnd)
+      : retryAt,
   };
   return withEvents(record, retry, now, ["subscription.payment_failed"], {
     payment: outcome.payment,
@@ -268,6 +272,8 @@ const ENDED_RULES: Record<OutcomeKind, EndedRule> = {
   }),
   pending: (_record, outcome, now, settings) => ({
     patch: {
+      attemptMethod: null,
+      reconciliationRequired: false,
       latestPayment: outcome.payment,
       pendingPayment: outcome.payment,
       nextActionAt: now + settings.settlementPollMs,

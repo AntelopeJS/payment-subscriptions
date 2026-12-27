@@ -5,6 +5,7 @@ import type { Snapshot } from "./records";
 
 interface ScheduledCharge {
   subscription: Snapshot;
+  description: string | undefined;
   provider: string | undefined;
   providerReference: string | undefined;
   idempotencyKey: string;
@@ -32,6 +33,7 @@ function chargeOffSession(charge: ScheduledCharge): Promise<Payment> {
       customer: subscription.customer,
       paymentMethod: subscription.paymentMethod,
       offSession: true,
+      description: charge.description,
       metadata: {
         ...subscription.metadata,
         [SUBSCRIPTION_METADATA_KEY]: subscription.id,

@@ -43,7 +43,9 @@ const REFUSALS = [
 ];
 
 function isRefusal(error: PaymentError): boolean {
-  return REFUSALS.some((refusal) => error instanceof refusal);
+  return REFUSALS.some(
+    (refusal) => error instanceof refusal || error.name === refusal.name,
+  );
 }
 
 function replayExpired(record: SubscriptionRecord): boolean {
@@ -277,6 +279,7 @@ export class Engine {
         ...ToSubscription(record),
         paymentMethod: record.attemptMethod ?? record.paymentMethod,
       },
+      description: record.description ?? undefined,
       provider: providerOf(record),
       providerReference: record.providerReference ?? undefined,
       idempotencyKey: ChargeKey(record, decided),

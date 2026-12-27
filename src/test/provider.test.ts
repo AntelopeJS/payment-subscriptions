@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { mock } from "node:test";
 import { Schema } from "@antelopejs/interface-database";
+import { DeleteCustomer } from "@antelopejs/interface-payment";
 import {
   CancelSubscription,
   CreateSubscription,
   GetSubscription,
   ListSubscriptions,
+  isInvalidSubscriptionRequestError,
   isSubscriptionError,
   type SubscriptionEvent,
   SubscriptionEvents,
@@ -156,6 +158,22 @@ describe("[fallback] a provider that cannot be reached", function () {
     await assert.rejects(
       CreateSubscription(request, operation),
       isSubscriptionError,
+    );
+  });
+});
+
+describe("[fallback] a method change for a customer that no longer exists", function () {
+  this.timeout(SUITE_TIMEOUT);
+  useManualClock(START);
+
+  it("is an invalid request, not a provider failure", async () => {
+    const payer = await newPayer();
+    const created = await subscribe(payer);
+    await DeleteCustomer(payer.customer, key());
+
+    await assert.rejects(
+      UpdateSubscriptionPaymentMethod(created.id, payer.paymentMethod, key()),
+      isInvalidSubscriptionRequestError,
     );
   });
 });

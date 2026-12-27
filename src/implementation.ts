@@ -337,7 +337,11 @@ async function UpdateSubscriptionPaymentMethod(
   return changeLive(id, idempotencyKey, provider, async (record) => {
     assertNotEnded(record);
     const saved = await wrappingProviderFailure(
-      ListPaymentMethods(record.customer, provider),
+      ListPaymentMethods(record.customer, provider).catch((error: unknown) => {
+        if (IsPaymentError(error) && error.name === "CustomerNotFoundError")
+          return [];
+        throw error;
+      }),
     );
     if (!saved.some((method) => method.id === paymentMethod)) {
       throw new InvalidSubscriptionRequestError(

@@ -28,6 +28,7 @@ import {
   LoadRecord,
   type RecordPatch,
   type SubscriptionRecord,
+  UnwritableKey,
 } from "./records";
 
 const WRITE_ATTEMPTS = 5;
@@ -228,6 +229,20 @@ function assertPeriodHasEnd(record: SubscriptionRecord): void {
   );
 }
 
+function assertWritable(record: SubscriptionRecord): void {
+  const { reference, customer, paymentMethod, metadata } = record;
+  const field = UnwritableKey({ reference, customer, paymentMethod });
+  if (field !== undefined)
+    throw new InvalidSubscriptionRequestError(
+      `${field} cannot be stored: it must be a string`,
+    );
+  const unwritable = UnwritableKey(metadata ?? {});
+  if (unwritable === undefined) return;
+  throw new InvalidSubscriptionRequestError(
+    `metadata key ${unwritable} cannot be stored: a key must be non-empty, contain no "." and not start with "$", and its value must be a string`,
+  );
+}
+
 async function CreateSubscription(
   request: SubscriptionRequest,
   idempotencyKey: string,
@@ -246,6 +261,7 @@ async function CreateSubscription(
     settings,
   });
   assertPeriodHasEnd(record);
+  assertWritable(record);
   record.providerReference =
     (await wrappingProviderFailure(
       schedule.register(ToSubscription(record), provider),
@@ -285,12 +301,11 @@ async function changeLive(
   idempotencyKey: string,
   provider: string | undefined,
   change: Change,
-): Promise<Subscription> {
+): Promise<SubscriptionRecord> {
   const { engine } = Runtime();
   for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt += 1) {
     const record = await loadLive(id, provider);
-    if (record.operationKeys.includes(idempotencyKey))
-      return ToSubscription(record);
+    if (record.operationKeys.includes(idempotencyKey)) return record;
     const now = Now();
     const transition = await change(record, now);
     const operationKeys = [...record.operationKeys, idempotencyKey].slice(
@@ -302,7 +317,7 @@ async function changeLive(
     });
     if (!written) continue;
     if (transition.events.length > 0) engine.processInBackground(id);
-    return ToSubscription(written);
+    return written;
   }
   throw new SubscriptionError(
     `Subscription ${id} kept changing underneath the request; retry it`,
@@ -365,8 +380,8 @@ async function CancelSubscription(
     },
   );
   if (canceled.status === "canceled")
-    await Runtime().engine.releaseScheduleFor(id);
-  return canceled;
+    await Runtime().engine.releaseScheduleFor(canceled);
+  return ToSubscription(canceled);
 }
 
 async function UpdateSubscriptionPaymentMethod(
@@ -375,22 +390,30 @@ async function UpdateSubscriptionPaymentMethod(
   idempotencyKey: string,
   provider?: string,
 ): Promise<Subscription> {
-  return changeLive(id, idempotencyKey, provider, async (record) => {
-    assertNotEnded(record);
-    const saved = await wrappingProviderFailure(
-      ListPaymentMethods(record.customer, provider).catch((error: unknown) => {
-        if (IsPaymentError(error) && error.name === "CustomerNotFoundError")
-          return [];
-        throw error;
-      }),
-    );
-    if (!saved.some((method) => method.id === paymentMethod)) {
-      throw new InvalidSubscriptionRequestError(
-        `Payment method ${paymentMethod} is not saved against customer ${record.customer}`,
+  const updated = await changeLive(
+    id,
+    idempotencyKey,
+    provider,
+    async (record) => {
+      assertNotEnded(record);
+      const saved = await wrappingProviderFailure(
+        ListPaymentMethods(record.customer, provider).catch(
+          (error: unknown) => {
+            if (IsPaymentError(error) && error.name === "CustomerNotFoundError")
+              return [];
+            throw error;
+          },
+        ),
       );
-    }
-    return { patch: { paymentMethod }, events: [] };
-  });
+      if (!saved.some((method) => method.id === paymentMethod)) {
+        throw new InvalidSubscriptionRequestError(
+          `Payment method ${paymentMethod} is not saved against customer ${record.customer}`,
+        );
+      }
+      return { patch: { paymentMethod }, events: [] };
+    },
+  );
+  return ToSubscription(updated);
 }
 
 export const Implementation = {

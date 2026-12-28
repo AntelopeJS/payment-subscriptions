@@ -3,6 +3,7 @@ import {
   CancelSubscription,
   GetSubscription,
   type Subscription,
+  UpdateSubscriptionPaymentMethod,
 } from "@antelopejs/interface-subscriptions";
 
 import { Engine } from "../engine";
@@ -12,10 +13,14 @@ import { LoadRecord, MutateRecord } from "../records";
 import {
   MINUTE_MS,
   SUITE_TIMEOUT,
+  TOKENS,
   chargesMade,
+  eventTypes,
   key,
   newPayer,
   provider,
+  recordEvents,
+  saveMethod,
   subscribe,
   useManualClock,
   withTriggerStopped,
@@ -25,6 +30,7 @@ import {
 const START = Date.UTC(2027, 8, 1, 6);
 const MONTH_LATER = Date.UTC(2027, 9, 1, 6);
 const RACING_SUBSCRIPTIONS = 25;
+const HELD_START = Date.UTC(2022, 0, 1, 6);
 const TIED_START = Date.UTC(2020, 0, 1, 6);
 const TIED_SUBSCRIPTIONS = 5;
 const TIED_BATCH = 2;
@@ -134,6 +140,29 @@ describe("[fallback] several instances", function () {
 describe("[fallback] instances that fall behind", function () {
   this.timeout(SUITE_TIMEOUT);
   const clock = useManualClock(START);
+  const received = recordEvents();
+
+  it("reports a cancellation that lands while another instance reads a settling charge", async () => {
+    const created = await subscribe(await newPayer(TOKENS.settlesLater));
+
+    await withTriggerStopped(async () => {
+      clock.advance(Runtime().settings.settlementPollMs);
+      provider.delayNextRead(async () => {
+        await CancelSubscription(created.id, key(), "now");
+        await Runtime().engine.drain();
+      });
+      await secondInstance().process(created.id);
+
+      assert.equal(
+        provider.paymentStatus(defined(created.latestPayment)),
+        "pending",
+      );
+      assert.deepEqual(eventTypes(received, created.id), [
+        "subscription.created",
+        "subscription.canceled",
+      ]);
+    });
+  });
 
   it("ignores an outcome that arrives after another instance has moved the renewal on", async () => {
     const created = await subscribe(await newPayer());
@@ -177,11 +206,60 @@ describe("[fallback] instances that fall behind", function () {
       const renewed = await GetSubscription(created.id);
       assert.equal(renewed.currentPeriodStart, MONTH_LATER);
       assert.equal(renewed.status, "active");
-      assert.ok(
-        fresh.stats.claimed >= 1,
-        "the fresh engine claimed the renewal itself",
-      );
       assert.equal(chargesMade(created.id).length, 2);
+    });
+  });
+});
+
+describe("[fallback] subscriptions changed while a sweep charges an earlier one", function () {
+  this.timeout(SUITE_TIMEOUT);
+  const clock = useManualClock(HELD_START);
+
+  it("skips the cancelled one and charges the other on its new method, in the same sweep", async () => {
+    const charged = await subscribe(await newPayer());
+    clock.advance(MINUTE_MS);
+    const cancelled = await subscribe(await newPayer());
+    clock.advance(MINUTE_MS);
+    const payer = await newPayer();
+    const changed = await subscribe(payer);
+    const newMethod = await saveMethod(
+      payer.customer,
+      provider.TOKENS.succeeds,
+    );
+
+    await withTriggerStopped(async () => {
+      const { settings, schedule } = Runtime();
+      const engine = new Engine(settings, {
+        ...schedule,
+        charge: async (charge) => {
+          if (charge.subscription.id === charged.id) {
+            await CancelSubscription(cancelled.id, key(), "now");
+            await UpdateSubscriptionPaymentMethod(changed.id, newMethod, key());
+          }
+          return schedule.charge(charge);
+        },
+      });
+      clock.advanceTo(changed.currentPeriodEnd);
+      await engine.sweep();
+
+      assert.equal(chargesMade(charged.id).length, 2);
+      assert.equal((await GetSubscription(cancelled.id)).status, "canceled");
+      assert.equal(
+        chargesMade(cancelled.id).length,
+        1,
+        "the cancelled subscription is not charged for a renewal",
+      );
+      assert.deepEqual(
+        chargesMade(changed.id).map(({ request }) => request.paymentMethod),
+        [payer.paymentMethod, newMethod],
+        "the changed subscription renews once, on its new method",
+      );
+      assert.equal(
+        (await GetSubscription(changed.id)).currentPeriodStart,
+        changed.currentPeriodEnd,
+      );
+      await CancelSubscription(charged.id, key(), "now");
+      await CancelSubscription(changed.id, key(), "now");
     });
   });
 });

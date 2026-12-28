@@ -68,12 +68,13 @@ function emptyAccount() {
   };
 }
 
-/** @type {{ accounts: Map<string, Account>, ledger: LedgerEntry[], isUnreachable: boolean, losesResponses: boolean }} */
+/** @type {{ accounts: Map<string, Account>, ledger: LedgerEntry[], isUnreachable: boolean, losesResponses: boolean, beforeNextRead: (() => Promise<void>) | undefined }} */
 const state = {
   accounts: new Map(),
   ledger: [],
   isUnreachable: false,
   losesResponses: false,
+  beforeNextRead: undefined,
 };
 
 function reset() {
@@ -81,6 +82,7 @@ function reset() {
   state.ledger = [];
   state.isUnreachable = false;
   state.losesResponses = false;
+  state.beforeNextRead = undefined;
 }
 reset();
 
@@ -312,6 +314,9 @@ function settleOnRead(record) {
 
 /** @type {typeof payment.GetPayment} */
 async function GetPayment(id, provider) {
+  const { beforeNextRead } = state;
+  state.beforeNextRead = undefined;
+  await beforeNextRead?.();
   assertReachable();
   const record = account(provider).payments.get(id);
   if (!record) throw new payment.PaymentNotFoundError(id);
@@ -415,6 +420,10 @@ const testControl = {
   /** @param {boolean} losesResponses */
   setLosesResponses: (losesResponses) => {
     state.losesResponses = losesResponses;
+  },
+  /** @param {() => Promise<void>} work */
+  delayNextRead: (work) => {
+    state.beforeNextRead = work;
   },
   ledger: () => state.ledger,
   /** @param {string} subscriptionId */

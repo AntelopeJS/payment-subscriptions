@@ -11,6 +11,11 @@ const ROOT = path.resolve(__dirname, "../..");
 const BOOT_TIMEOUT_MS = 60_000;
 const MILESTONES = ["LAUNCHED", "RENEWED"];
 const CORE_PACKAGE = "@antelopejs/core";
+const BOOT_REDIS_DATABASE = 1;
+
+function printed(output: string, line: string): boolean {
+  return output.split("\n").includes(line);
+}
 
 function corePackageRoot(): string {
   const manifest = require.resolve(`${CORE_PACKAGE}/package.json`, {
@@ -39,7 +44,7 @@ function projectModules() {
   return {
     ...modules,
     redis: moduleEntry("node_modules/@antelopejs/redis", {
-      url: process.env.ANTELOPE_SUBSCRIPTIONS_TEST_REDIS_URL,
+      url: `${process.env.ANTELOPE_SUBSCRIPTIONS_TEST_REDIS_URL}/${BOOT_REDIS_DATABASE}`,
     }),
   };
 }
@@ -77,7 +82,7 @@ function milestones(child: ChildProcess): Promise<string> {
     const timer = setTimeout(() => resolve(output), BOOT_TIMEOUT_MS);
     const collect = (chunk: Buffer) => {
       output += chunk.toString();
-      if (MILESTONES.every((line) => output.includes(`${line}\n`))) {
+      if (MILESTONES.every((line) => printed(output, line))) {
         clearTimeout(timer);
         resolve(output);
       }
@@ -104,7 +109,7 @@ describe("[fallback] booting outside the test harness", function () {
       const output = await milestones(child);
       for (const line of MILESTONES) {
         assert.ok(
-          output.includes(`${line}\n`),
+          printed(output, line),
           `never printed ${line}; the child said:\n${output.slice(-4000)}`,
         );
       }

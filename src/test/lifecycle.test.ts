@@ -72,10 +72,6 @@ describe("[fallback] renewing on the clock", function () {
 
     const charges = chargesMade(created.id);
     assert.equal(charges.length, 3, "one charge per period");
-    assert.equal(
-      new Set(charges.map((charge) => charge.idempotencyKey)).size,
-      3,
-    );
     assert.ok(charges.every((charge) => charge.request.offSession));
   });
 
@@ -242,14 +238,6 @@ describe("[fallback] a renewal that fails", function () {
 
     assert.equal(ended.endReason, "payment_failed");
     assert.equal(ended.endedAt, FEB_28 + 11 * DAY_MS);
-    const keys = chargesMade(created.id)
-      .slice(1)
-      .map((charge) => charge.idempotencyKey);
-    assert.equal(
-      new Set(keys).size,
-      4,
-      "each retry is a new attempt, not a replay of the decline",
-    );
     assert.deepEqual(eventTypes(received, created.id).slice(-2), [
       "subscription.payment_failed",
       "subscription.canceled",

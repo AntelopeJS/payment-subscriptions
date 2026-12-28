@@ -27,6 +27,7 @@ export interface Outcome {
   payment: string | null;
   reason?: string;
   reported?: Payment;
+  record?: SubscriptionRecord;
 }
 
 export interface Transition {

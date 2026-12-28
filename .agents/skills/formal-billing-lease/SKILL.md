@@ -26,8 +26,8 @@ Java 11 or later comes from `$JAVA`, else `java` on PATH, else the `eclipse-temu
 
 | Configuration | Last tick | States (default, replay guarantee) | Wall time |
 | --- | --- | --- | --- |
-| CI (`<config>.ci.cfg`) | 4 | 931,043, 2,358,551 | 14.3 s |
-| Full (`<config>.cfg`) | 5 | 4,169,994, 13,265,002 | 52.3 s |
+| CI (`<config>.ci.cfg`) | 4 | 824,360, 2,116,691 | 14.3 s |
+| Full (`<config>.cfg`) | 5 | 3,714,282, 12,052,696 | 52.3 s |
 
 Both configurations run two instances, one renewal, a two-tick lease, one retry after a decline and one crash. The replay guarantee is two ticks. The times are one run each in Docker Java 21 on a shared 32-core machine with a load average near 17.
 
@@ -79,7 +79,7 @@ Node runs other callbacks at every `await`, so database answers, provider answer
 | `AfterClaim` | `perform`'s held and expired-replay checks (engine.ts:222-228) and the fingerprint the decision keeps (transitions.ts:45-56) |
 | `Pin`, `PinReply` | `pinAttemptMethod` (engine.ts:195-208), its lost compare-and-set throwing (lines 229-231, 153-155), and the deadline recheck (lines 233-241) |
 | `Charge` | `charge` with `ChargeKey` (engine.ts:266-277, transitions.ts:74-79), the outcome and error mapping (engine.ts:243-263, transitions.ts:36-43) |
-| `CommitLoad`, `CommitWrite` | `commit`: reload, `Apply` with its fingerprint check, `Finalize`, five writes, then the throw (engine.ts:284-305, 80-95; transitions.ts:125-225, 243-297) |
+| `CommitLoad`, `CommitWrite` | `commit`: a first write from the record `perform` left, with no load, then a reload before each of five more writes, then the throw; `Apply` with its fingerprint check and `Finalize` before every write (engine.ts:293-320, 84-99; transitions.ts:132-236, 254-310) |
 | `Release`, `ReleaseWrite`, `ReleaseLoad` | `release` and `releasePatch` (engine.ts:316-346) |
 | `Crash` | a process that dies: whatever it held is gone and its lease stays (engine.ts:153-155 for the throws that end a process the same way) |
 | `Tick` | the clock (clock.ts:9-11) |
@@ -112,7 +112,7 @@ On a scratch copy of this folder (with `node_modules` reachable, for example a s
 | `drop-recheck`: no deadline recheck after the pin (engine.ts:233-241): `PinReply` always sends | default holds; replay guarantee `BROKEN OneChargePerPeriod`, 13 states | replay guarantee `BROKEN OneChargePerPeriod`, 15 states |
 | `claim-without-revision`: the claim write ignores `revision` (engine.ts:173, records.ts:113-119): `Claim` always writes and keeps its stale copy | `BROKEN OneChargePerPeriod: Initial -> Load -> Load -> Claim -> Pin -> PinReply -> Charge -> Claim -> Pin -> PinReply -> Charge` | same |
 | `pin-without-revision`: the pin write ignores `revision` (engine.ts:203): `Pin` always writes | `BROKEN OneChargePerPeriod`, 13 states | same |
-| `commit-ignores-fingerprint`: `Apply` skips its fingerprint check (transitions.ts:292): `CommitLoad` always applies | default holds; replay guarantee `BROKEN NoLostOutcome`, 23 states | replay guarantee `BROKEN TypeOK`, 23 states: a late error re-arms a renewed record, which charges a period past the model's bound |
+| `commit-ignores-fingerprint`: `Apply` skips its fingerprint check (transitions.ts:305): `CommitLoad` always applies | default holds; replay guarantee `BROKEN NoLostOutcome`, 25 states | same |
 | `reconcile-without-flag`: the reconcile outcome clears `nextActionAt` without setting `reconciliationRequired` (transitions.ts:216-219) | `BROKEN Progress: Initial -> Tick -> Load -> Claim -> Pin -> PinReply -> Charge -> CommitLoad -> CommitWrite` | `BROKEN Progress`, 8 states |
 | `no-margin`, no code change: the provider forgets a key at its first receipt plus `guaranteedReplayMs`, measured when the request arrives | default holds; replay guarantee `BROKEN OneChargePerPeriod: Initial -> Load -> Claim -> Tick -> Pin -> PinReply -> Charge -> Tick -> Load -> Claim -> Tick -> Charge` | same |
 

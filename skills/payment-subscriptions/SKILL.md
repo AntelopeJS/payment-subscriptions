@@ -71,6 +71,9 @@ modules: {
   Method updates and cancellation do not restart held charges. Before repairing
   state, follow [operational recovery](../../docs/3.failed-renewals.md#reconciliation-and-operational-recovery).
 - **Payment charges carry `metadata.antelopeSubscription`.**
+- **Metadata keys** must be non-empty, contain no `.` and not start with `$`:
+  the database interface refuses such field names. `CreateSubscription` rejects
+  them by name with `InvalidSubscriptionRequestError`, before any charge.
 
 ## Not in this module
 

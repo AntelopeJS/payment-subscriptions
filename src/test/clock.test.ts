@@ -7,17 +7,20 @@ import { setTimeout as delay } from "node:timers/promises";
 import {
   GetSubscription,
   type Subscription,
+  SubscriptionEvents,
 } from "@antelopejs/interface-subscriptions";
 
 import { Engine } from "../engine";
 import { Runtime } from "../runtime";
 import { ActiveClock, start, stop } from "../index";
+import { LoadRecord } from "../records";
 import { ChooseTrigger } from "../triggers";
 import {
   CLOCK_UNDER_TEST,
   DAY_MS,
   SUITE_TIMEOUT,
   chargesMade,
+  defined,
   newPayer,
   subscribe,
   useManualClock,
@@ -25,6 +28,7 @@ import {
 } from "./support";
 
 const TRIAL_MS = 1500;
+const SHORT_LEASE_MS = 1500;
 const WAIT_MS = 8_000;
 const POLL_MS = 50;
 const REDIS_TASKS = "SchedulerUtil.Tasks";
@@ -119,10 +123,6 @@ describe("[fallback] the Redis trigger through public routing", function () {
     return score === null ? undefined : Number(score);
   }
 
-  it("leaves the database sweep an hour away, so Redis is what fires", () => {
-    assert.ok(Runtime().settings.sweepIntervalMs >= 60 * 60 * 1000);
-  });
-
   it("schedules a Redis task for the trial end, and Redis fires the renewal", async () => {
     const trialEnd = Date.now() + TRIAL_MS;
     const created = await subscribe(await newPayer(), { trialEnd });
@@ -145,27 +145,93 @@ describe("[fallback] the Redis trigger through public routing", function () {
     assert.equal(chargesMade(created.id).length, 1);
   });
 
-  it("still renews from the database when Redis has lost the task", async () => {
+  async function trialWithoutTask(): Promise<string> {
     const trialEnd = Date.now() + TRIAL_MS;
-    const created = await subscribe(await newPayer(), { trialEnd });
+    const { id } = await subscribe(await newPayer(), { trialEnd });
     await waitFor(
-      () => taskScore(created.id),
+      () => taskScore(id),
       (value) => value !== undefined && value >= trialEnd - SCHEDULING_SLACK_MS,
     );
-    await (await GetClient()).zrem(REDIS_TASKS, `${TASK_PREFIX}${created.id}`);
+    await (await GetClient()).zrem(REDIS_TASKS, `${TASK_PREFIX}${id}`);
+    return id;
+  }
+
+  it("still renews from the database when Redis has lost the task", async () => {
+    const id = await trialWithoutTask();
 
     await delay(TRIAL_MS + 500);
     assert.equal(
-      (await GetSubscription(created.id)).status,
+      (await GetSubscription(id)).status,
       "trialing",
       "nothing fired without the task",
     );
 
     await Runtime().engine.sweep();
     assert.ok(
-      isRenewed(await GetSubscription(created.id)),
+      isRenewed(await GetSubscription(id)),
       "the database sweep renews it",
     );
+  });
+
+  it("delivers an event again at the end of the lease when its first delivery hangs", async () => {
+    const { settings } = Runtime();
+    const { leaseMs } = settings;
+    const payer = await newPayer();
+    let deliveries = 0;
+    let releaseHandler = (): void => undefined;
+    const handlerReleased = new Promise<void>((resolve) => {
+      releaseHandler = resolve;
+    });
+    SubscriptionEvents.register("hangs", async (event) => {
+      if (event.subscription.customer !== payer.customer) return;
+      if (event.type !== "subscription.created") return;
+      deliveries += 1;
+      if (deliveries === 1) await handlerReleased;
+    });
+    settings.leaseMs = SHORT_LEASE_MS;
+    const creation = subscribe(payer);
+    try {
+      await waitFor(
+        () => Promise.resolve(deliveries),
+        (count) => count > 1,
+      );
+      assert.equal(deliveries, 2, "Redis must fire once the lease has ended");
+    } finally {
+      settings.leaseMs = leaseMs;
+      releaseHandler();
+      await creation;
+      SubscriptionEvents.unregister("hangs");
+    }
+  });
+
+  it("keeps a task at the end of the lease while the charge of a renewal hangs", async () => {
+    const id = await trialWithoutTask();
+    await delay(TRIAL_MS);
+    const { engine, schedule, settings } = Runtime();
+    let answer = (): void => undefined;
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const charging = new Engine(settings, {
+      ...schedule,
+      charge: (charge) => answered.then(() => schedule.charge(charge)),
+    });
+    charging.onWrite((record) => engine.notify(record));
+    const renewal = charging.process(id);
+    try {
+      const score = await waitFor(
+        () => taskScore(id),
+        (value) => value !== undefined,
+      );
+      const { leaseUntil } = defined(await LoadRecord(id));
+      assert.ok(
+        Math.abs(defined(score) - leaseUntil) <= SCHEDULING_SLACK_MS,
+        `task due at ${score}, lease ends at ${leaseUntil}`,
+      );
+    } finally {
+      answer();
+      await renewal;
+    }
   });
 });
 

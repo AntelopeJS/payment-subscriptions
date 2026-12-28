@@ -17,7 +17,7 @@ import { ToSubscription } from "./view";
 import type { Settings } from "./config";
 import type { ProviderSchedule } from "./schedule";
 import {
-  DueRecordIds,
+  DueRecords,
   EnsureInstance,
   LoadRecord,
   MutateRecord,
@@ -135,26 +135,37 @@ export class Engine {
 
   async sweep(isStopped = () => false): Promise<void> {
     await EnsureInstance();
-    const ids = await DueRecordIds(Now(), this.settings.batchSize);
-    for (const id of ids) {
+    const due = await DueRecords(Now(), this.settings.batchSize);
+    for (const record of due) {
       if (isStopped()) return;
-      await this.process(id);
+      await this.process(record._id, record);
     }
   }
 
-  process(id: string): Promise<void> {
-    const work = this.processClaimed(id).finally(() =>
+  /**
+   * Claims the subscription and runs its due action. `held` is a copy the
+   * caller already read: the claim tries it first, and reads the record again
+   * when that copy cannot be claimed.
+   */
+  process(id: string, held?: SubscriptionRecord): Promise<void> {
+    const work = this.processClaimed(id, held).finally(() =>
       this.inFlight.delete(work),
     );
     this.inFlight.add(work);
     return work;
   }
 
-  private async processClaimed(id: string): Promise<void> {
+  private async processClaimed(
+    id: string,
+    held: SubscriptionRecord | undefined,
+  ): Promise<void> {
     try {
-      const claimed = await this.claim(id);
+      const claimed =
+        (await this.claim(held)) ?? (await this.claim(await LoadRecord(id)));
       if (!claimed) return;
       const acted = await this.act(claimed);
+      if (acted.outbox.length === 0 && acted.leaseOwner !== this.instanceId)
+        return;
       await this.release(acted);
     } catch (error) {
       Logging.Error(`payment-subscriptions: processing ${id} failed`, error);
@@ -169,9 +180,10 @@ export class Engine {
     await Promise.all(this.inFlight);
   }
 
-  private async claim(id: string): Promise<SubscriptionRecord | undefined> {
+  private async claim(
+    record: SubscriptionRecord | undefined,
+  ): Promise<SubscriptionRecord | undefined> {
     const now = Now();
-    const record = await LoadRecord(id);
     if (!record || record.phase !== "live") return undefined;
     if (record.dueAt === null || record.dueAt > now) return undefined;
     if (record.leaseOwner !== null && record.leaseUntil > now) return undefined;
@@ -193,7 +205,7 @@ export class Engine {
     const outcome = await this.perform(record, decided);
     const committed = await this.commit(record, decided, outcome);
     if (record.status !== "canceled" && committed.status === "canceled") {
-      await this.releaseScheduleFor(record._id);
+      await this.releaseScheduleFor(committed);
     }
     return committed;
   }
@@ -250,12 +262,17 @@ export class Engine {
         Logging.Error(
           `payment-subscriptions: reconciliation required for ${record._id}; charge replay protection expired before dispatch`,
         );
-        return { kind: "reconcile", payment: null };
+        return { kind: "reconcile", payment: null, record };
       }
     }
     try {
       const payment = await this.settleOrCharge(record, decided);
-      return { kind: RESULT_OF_PAYMENT[payment.status], payment: payment.id };
+      return {
+        kind: RESULT_OF_PAYMENT[payment.status],
+        payment: payment.id,
+        reported: payment,
+        record,
+      };
     } catch (error) {
       if (!IsPaymentError(error)) throw error;
       const kind = isRefusal(error)
@@ -269,7 +286,7 @@ export class Engine {
         `payment-subscriptions: ${kind === "reconcile" ? "reconciliation required for" : kind === "failed" ? "the provider refused" : "the provider could not take"} ${record._id}'s charge`,
         error.message,
       );
-      return { kind, payment: null, reason: error.message };
+      return { kind, payment: null, reason: error.message, record };
     }
   }
 
@@ -288,9 +305,12 @@ export class Engine {
   }
 
   /**
-   * Applies the outcome to the stored record and persists it. The record is
-   * reloaded first, because dispatch can persist an attempt before the outcome
-   * is ready to commit.
+   * Applies the outcome to the stored record and persists it. The first write
+   * expects the revision that `perform` left, or that of `record` when the
+   * outcome carries none. When another write landed since, the record is
+   * reloaded and the outcome is applied to what is stored now. When no event
+   * waits for delivery, not even one that another writer left, the same write
+   * drops the lease of this instance.
    */
   async commit(
     record: SubscriptionRecord,
@@ -298,15 +318,24 @@ export class Engine {
     outcome: Outcome,
     extra: Partial<Transition> = {},
   ): Promise<SubscriptionRecord> {
-    let current = await LoadRecord(record._id);
-    for (let attempt = 0; attempt < WRITE_ATTEMPTS && current; attempt += 1) {
+    let current: SubscriptionRecord | undefined = outcome.record ?? record;
+    for (let attempt = 0; attempt <= WRITE_ATTEMPTS && current; attempt += 1) {
       const now = Now();
       const transition = Apply(current, decided, outcome, now, this.settings);
       if (!transition) return current;
-      const written = await this.write(
+      const patch = Finalize(
         current,
-        Finalize(current, Combine(current, transition, extra, now), now),
+        Combine(current, transition, extra, now),
+        now,
       );
+      if (
+        patch.outbox?.length === 0 &&
+        current.leaseOwner === this.instanceId
+      ) {
+        patch.leaseOwner = null;
+        patch.leaseUntil = NO_LEASE;
+      }
+      const written = await this.write(current, patch);
       if (written) return written;
       current = await LoadRecord(record._id);
     }
@@ -320,12 +349,13 @@ export class Engine {
     patch: RecordPatch,
   ): Promise<SubscriptionRecord | undefined> {
     const written = await MutateRecord(record, patch);
-    if (written) this.listener(written);
+    if (written && (record.dueAt !== null || written.dueAt !== null))
+      this.listener(written);
     return written;
   }
 
   async release(record: SubscriptionRecord): Promise<void> {
-    const deliveredIds = await Deliver(record.outbox);
+    const deliveredIds = await Deliver(record);
     const delivered = new Set(deliveredIds);
     const failed = deliveredIds.length < record.outbox.length;
     let current: SubscriptionRecord | undefined = record;
@@ -359,24 +389,18 @@ export class Engine {
     return patch;
   }
 
-  async releaseScheduleFor(id: string): Promise<void> {
-    const record = await LoadRecord(id);
-    if (!record) return;
+  async releaseScheduleFor(record: SubscriptionRecord): Promise<void> {
     try {
-      await this.releaseSchedule(record);
+      await this.schedule.release(
+        ToSubscription(record),
+        record.providerReference ?? undefined,
+        providerOf(record),
+      );
     } catch (error) {
       Logging.Warn(
-        `payment-subscriptions: releasing ${id} with the provider failed`,
+        `payment-subscriptions: releasing ${record._id} with the provider failed`,
         error,
       );
     }
-  }
-
-  private async releaseSchedule(record: SubscriptionRecord): Promise<void> {
-    await this.schedule.release(
-      ToSubscription(record),
-      record.providerReference ?? undefined,
-      providerOf(record),
-    );
   }
 }

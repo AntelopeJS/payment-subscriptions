@@ -1,16 +1,26 @@
 import assert from "node:assert/strict";
-import { DetachPaymentMethod } from "@antelopejs/interface-payment";
+import { randomBytes } from "node:crypto";
+import {
+  DetachPaymentMethod,
+  type Payment,
+} from "@antelopejs/interface-payment";
 import {
   CancelSubscription,
   CreateSubscription,
   GetSubscription,
   InvalidSubscriptionRequestError,
+  ListSubscriptions,
+  type SubscriptionEvent,
+  SubscriptionEvents,
+  type SubscriptionRequest,
   UpdateSubscriptionPaymentMethod,
+  isSubscriptionPaymentError,
 } from "@antelopejs/interface-subscriptions";
 
 import { Engine } from "../engine";
-import { Runtime } from "../runtime";
-import { LoadRecord } from "../records";
+import { Runtime, SetRuntime } from "../runtime";
+import { InitialRecord } from "../initial";
+import { InsertRecord, LoadRecord } from "../records";
 import { Decide } from "../transitions";
 import type { ProviderSchedule } from "../schedule";
 import {
@@ -20,6 +30,7 @@ import {
   TOKENS,
   chargesMade,
   key,
+  monthly,
   newPayer,
   provider,
   quiesce,
@@ -113,6 +124,127 @@ describe("[fallback] a provider that refuses the charge outright", function () {
   });
 });
 
+describe("[fallback] a request that no database can write", function () {
+  this.timeout(SUITE_TIMEOUT);
+  const clock = useManualClock(START);
+  afterEach(() => provider.setLosesResponses(false));
+
+  const callsFor = (customer: string) =>
+    provider.ledger().filter((entry) => entry.request.customer === customer);
+
+  const nested: Record<string, string> = {};
+  Reflect.set(nested, "order", { lines: [{ "line.id": "1" }] });
+  const endless: Partial<SubscriptionRequest> = {};
+  Reflect.set(endless, "reference", Infinity);
+  const badKey = (named: string) =>
+    `metadata key ${named} cannot be stored: a key must be non-empty, contain no "." and not start with "$", and its value must be a string`;
+  const REFUSED: [string, Partial<SubscriptionRequest>][] = [
+    [badKey('"order.id"'), { metadata: { plan: "pro", "order.id": "1" } }],
+    [badKey('"$order"'), { metadata: { $order: "1" } }],
+    [badKey('""'), { metadata: { "": "1" } }],
+    [badKey('"order" > "lines" > "0" > "line.id"'), { metadata: nested }],
+    ['"reference" cannot be stored: it must be a string', endless],
+  ];
+  for (const [message, fields] of REFUSED) {
+    it(`refuses before any provider call: ${message}`, async () => {
+      const request = monthly(await newPayer(), fields);
+      const calls = callsFor(request.customer).length;
+
+      const outcomes = await Promise.allSettled([
+        CreateSubscription(request, key()),
+        CreateSubscription({ ...request, trialEnd: START + DAY_MS }, key()),
+      ]);
+      assert.equal(
+        callsFor(request.customer).length,
+        calls,
+        "nothing is charged",
+      );
+      for (const outcome of outcomes) {
+        assert.equal(outcome.status, "rejected");
+        assert.equal(outcome.reason.name, "InvalidSubscriptionRequestError");
+        assert.equal(outcome.reason.message, message);
+      }
+      assert.deepEqual(await ListSubscriptions(request.customer), []);
+    });
+  }
+
+  it("keeps the keys that only look special, and an optional value left out", async () => {
+    const metadata = { id: "1", _id: "2", revision: "3", a$b: "4", "é-": "" };
+    const request = monthly(await newPayer(), { metadata });
+    Reflect.set(metadata, "coupon", undefined);
+    const created = await CreateSubscription(request, key());
+    assert.deepEqual((await GetSubscription(created.id)).metadata, {
+      ...metadata,
+      coupon: null,
+    });
+  });
+
+  it("still finishes a charged creation when its key is replayed with such metadata", async () => {
+    const request = monthly(await newPayer());
+    const operation = key();
+    provider.setLosesResponses(true);
+    await assert.rejects(CreateSubscription(request, operation));
+    provider.setLosesResponses(false);
+
+    const recovered = await CreateSubscription(
+      { ...request, metadata: { "order.id": "1" } },
+      operation,
+    );
+    assert.equal(recovered.status, "active");
+    assert.equal(chargesMade(recovered.id).length, 1);
+  });
+
+  it("renews, reports and cancels a trial stored with such metadata by an earlier version, after a handler failed", async () => {
+    const payer = await newPayer();
+    const metadata = { "order.id": "1" };
+    const trialEnd = START + DAY_MS;
+    const id = `sub_${randomBytes(16).toString("hex")}`;
+    const handler = `fails-once-${id}`;
+    const received: SubscriptionEvent[] = [];
+    let isDown = true;
+    SubscriptionEvents.register(handler, (event) => {
+      if (event.subscription.id !== id) return;
+      if (isDown) throw new Error("the handler is down");
+      received.push(event);
+    });
+
+    await withTriggerStopped(async () => {
+      const { engine, settings } = Runtime();
+      await InsertRecord(
+        InitialRecord(monthly(payer, { metadata, trialEnd }), {
+          id,
+          provider: "",
+          now: START,
+          instanceId: engine.instanceId,
+          settings,
+        }),
+      );
+      await engine.process(id);
+      isDown = false;
+      clock.advanceTo(trialEnd);
+      await engine.process(id);
+
+      const renewed = await GetSubscription(id);
+      assert.equal(renewed.currentPeriodStart, trialEnd);
+      assert.ok(renewed.latestPayment, "the charge is recorded");
+      assert.equal(chargesMade(id).length, 1);
+
+      const canceled = await CancelSubscription(id, key(), "now");
+      assert.equal(canceled.status, "canceled");
+      await engine.drain();
+    });
+    SubscriptionEvents.unregister(handler);
+    assert.deepEqual(
+      received.map((event) => [event.type, event.subscription.metadata]),
+      [
+        ["subscription.created", metadata],
+        ["subscription.payment_succeeded", metadata],
+        ["subscription.canceled", metadata],
+      ],
+    );
+  });
+});
+
 describe("[fallback] a charge in doubt", function () {
   this.timeout(SUITE_TIMEOUT);
   const clock = useManualClock(START);
@@ -183,6 +315,73 @@ describe("[fallback] a charge in doubt", function () {
       "next renewal",
     );
     assert.equal(chargesMade(created.id)[2].request.paymentMethod, replacement);
+  });
+});
+
+describe("[fallback] the payment a declined creation reports", function () {
+  this.timeout(SUITE_TIMEOUT);
+  useManualClock(START);
+
+  afterEach(() => {
+    provider.setUnreachable(false);
+    provider.setLosesResponses(false);
+  });
+
+  async function withDecline(
+    answer: (payment: Payment) => Payment,
+    work: () => Promise<void>,
+  ): Promise<void> {
+    const original = Runtime();
+    const schedule: ProviderSchedule = {
+      ...original.schedule,
+      charge: async (charge) => answer(await original.schedule.charge(charge)),
+    };
+    const engine = new Engine(original.settings, schedule);
+    SetRuntime({ ...original, engine, schedule });
+    try {
+      await work();
+    } finally {
+      SetRuntime(original);
+    }
+  }
+
+  it("is the declined payment, even when the provider stops answering after the decline", async () => {
+    const payer = await newPayer(TOKENS.declinesOffSession);
+    let declined: Payment | undefined;
+    const thenGoDown = (payment: Payment) => {
+      declined = payment;
+      provider.setUnreachable(true);
+      return payment;
+    };
+
+    await withDecline(thenGoDown, () =>
+      assert.rejects(CreateSubscription(monthly(payer), key()), (error) => {
+        assert.ok(isSubscriptionPaymentError(error), String(error));
+        assert.equal(error.payment.status, "failed");
+        assert.deepEqual(error.payment, declined);
+        return true;
+      }),
+    );
+  });
+
+  it("is the payment's current state when a resumed creation replays an outdated decline", async () => {
+    const request = monthly(await newPayer());
+    const operation = key();
+    provider.setLosesResponses(true);
+    await assert.rejects(CreateSubscription(request, operation));
+    provider.setLosesResponses(false);
+    const outdated = (payment: Payment): Payment => ({
+      ...payment,
+      status: "failed",
+    });
+
+    await withDecline(outdated, () =>
+      assert.rejects(CreateSubscription(request, operation), (error) => {
+        assert.ok(isSubscriptionPaymentError(error), String(error));
+        assert.equal(error.payment.status, "succeeded");
+        return true;
+      }),
+    );
   });
 });
 

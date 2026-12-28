@@ -20,6 +20,8 @@ export interface TestControl {
   reset(): void;
   setUnreachable(isUnreachable: boolean): void;
   setLosesResponses(losesResponses: boolean): void;
+  /** Makes the next `GetPayment` answer only once `work` has finished. */
+  delayNextRead(work: () => Promise<void>): void;
   ledger(): LedgerEntry[];
   chargesFor(subscriptionId: string): LedgerEntry[];
   paymentStatus(id: string, provider?: string): string | undefined;

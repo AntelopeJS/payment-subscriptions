@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
+import { Schema } from "@antelopejs/interface-database";
 import { Events } from "@antelopejs/interface-core/modules";
 import {
   CreateCustomer,
@@ -71,9 +72,24 @@ export class ManualClock implements Clock {
   }
 }
 
+async function forgetSubscriptions(): Promise<void> {
+  await Runtime().engine.drain();
+  await defined(Schema.list().get("payment-subscriptions"))
+    .instance()
+    .table("subscriptions")
+    .delete()
+    .run();
+}
+
+/**
+ * Sets the clock to `start` before each test of the suite, on an empty table:
+ * a clock moved forward makes every subscription an earlier test left behind
+ * due, and the test would sweep them all.
+ */
 export function useManualClock(start: number): ManualClock {
   const clock = new ManualClock(start);
-  beforeEach(() => {
+  beforeEach(async () => {
+    await forgetSubscriptions();
     clock.time = start;
     UseClock(clock);
   });

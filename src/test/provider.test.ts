@@ -45,7 +45,7 @@ import {
 const START = Date.UTC(2027, 5, 1, 9);
 const MONTH_LATER = Date.UTC(2027, 6, 1, 9);
 const SECONDARY = "secondary";
-const START_LAG_MS = 500;
+const START_LAG_MS = 100;
 
 async function readSettlementTwice(clock: ManualClock): Promise<void> {
   for (const _read of [1, 2]) {
@@ -369,12 +369,16 @@ describe("[fallback] handing events to their handlers", function () {
     await start();
     await delay(START_LAG_MS);
     await Runtime().engine.drain();
-    SubscriptionEvents.register("late", (event) => {
-      if (event.subscription.id === created.id) seen.push(event.type);
+    const delivered = new Promise<void>((resolve) => {
+      SubscriptionEvents.register("late", (event) => {
+        if (event.subscription.id !== created.id) return;
+        seen.push(event.type);
+        resolve();
+      });
     });
     try {
       Events.ModulesStarted.emit();
-      await delay(START_LAG_MS);
+      await delivered;
       await Runtime().engine.drain();
       assert.deepEqual(seen, ["subscription.created"]);
     } finally {

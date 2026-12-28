@@ -198,11 +198,11 @@ export async function MutateRecord(
   return { ...record, ...patch, revision: nextRevision };
 }
 
-export async function DueRecordIds(
+export async function DueRecords(
   now: number,
   limit: number,
-): Promise<string[]> {
-  const due = await table()
+): Promise<SubscriptionRecord[]> {
+  return table()
     .between("dueAt", EARLIEST_DUE, now + 1)
     .filter((record) =>
       record.key("dueAt").ne(NOT_DUE).and(record.key("dueAt").le(now)),
@@ -210,7 +210,6 @@ export async function DueRecordIds(
     .orderBy("dueAt", "asc")
     .slice(0, limit)
     .run();
-  return due.map((record) => record._id);
 }
 
 export async function CustomerRecords(

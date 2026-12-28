@@ -17,7 +17,7 @@ import { ToSubscription } from "./view";
 import type { Settings } from "./config";
 import type { ProviderSchedule } from "./schedule";
 import {
-  DueRecordIds,
+  DueRecords,
   EnsureInstance,
   LoadRecord,
   MutateRecord,
@@ -135,23 +135,32 @@ export class Engine {
 
   async sweep(): Promise<void> {
     await EnsureInstance();
-    const ids = await DueRecordIds(Now(), this.settings.batchSize);
-    for (const id of ids) {
-      await this.process(id);
+    const due = await DueRecords(Now(), this.settings.batchSize);
+    for (const record of due) {
+      await this.process(record._id, record);
     }
   }
 
-  process(id: string): Promise<void> {
-    const work = this.processClaimed(id).finally(() =>
+  /**
+   * Claims the subscription and runs its due action. `held` is a copy the
+   * caller already read: the claim tries it first, and reads the record again
+   * when that copy cannot be claimed.
+   */
+  process(id: string, held?: SubscriptionRecord): Promise<void> {
+    const work = this.processClaimed(id, held).finally(() =>
       this.inFlight.delete(work),
     );
     this.inFlight.add(work);
     return work;
   }
 
-  private async processClaimed(id: string): Promise<void> {
+  private async processClaimed(
+    id: string,
+    held: SubscriptionRecord | undefined,
+  ): Promise<void> {
     try {
-      const claimed = await this.claim(id);
+      const claimed =
+        (await this.claim(held)) ?? (await this.claim(await LoadRecord(id)));
       if (!claimed) return;
       const acted = await this.act(claimed);
       if (acted.outbox.length === 0 && acted.leaseOwner !== this.instanceId)
@@ -170,9 +179,10 @@ export class Engine {
     await Promise.all(this.inFlight);
   }
 
-  private async claim(id: string): Promise<SubscriptionRecord | undefined> {
+  private async claim(
+    record: SubscriptionRecord | undefined,
+  ): Promise<SubscriptionRecord | undefined> {
     const now = Now();
-    const record = await LoadRecord(id);
     if (!record || record.phase !== "live") return undefined;
     if (record.dueAt === null || record.dueAt > now) return undefined;
     if (record.leaseOwner !== null && record.leaseUntil > now) return undefined;

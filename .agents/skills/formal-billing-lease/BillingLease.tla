@@ -217,7 +217,7 @@ Charge(w) ==
 
 (* ------------------------------ commit --------------------------------- *)
 
-(* Apply on a live record (transitions.ts:125-225): what each outcome    *)
+(* Apply on a live record (transitions.ts:132-236): what each outcome    *)
 (* writes, and whether it raises events.                                 *)
 LiveApply(r, c) ==
   CASE c.out = "succeeded" ->
@@ -235,7 +235,7 @@ LiveApply(r, c) ==
     [] c.out = "error" -> [r EXCEPT !.nextAt = now + Backoff]
     [] c.out = "reconcile" -> [r EXCEPT !.reconcile = TRUE, !.nextAt = Null]
 
-(* Apply on a canceled record (transitions.ts:243-283).                  *)
+(* Apply on a canceled record (transitions.ts:254-296).                  *)
 EndedApply(r, c) ==
   CASE c.out = "succeeded" ->
          [r EXCEPT !.pinned = FALSE, !.replayUntil = Null, !.reconcile = FALSE,
@@ -247,26 +247,31 @@ EndedApply(r, c) ==
     [] c.out = "reconcile" -> [r EXCEPT !.reconcile = TRUE, !.nextAt = Null]
 
 (* Finalize: dueAt is now while events wait in the outbox, else the next *)
-(* action (engine.ts:80-95).                                              *)
+(* action (engine.ts:84-99).                                              *)
 Finalized(r) == [r EXCEPT !.dueAt = IF r.outbox THEN now ELSE r.nextAt]
 
-(* commit reloads the record and applies the outcome only while its      *)
-(* fingerprint is the one the decision saw; otherwise it returns the      *)
-(* record unwritten (engine.ts:290-294, transitions.ts:292). The write is *)
-(* sent with the Now() of this step.                                      *)
+(* commit first takes the record this worker last wrote, the claimed or  *)
+(* pinned one, with no database read (engine.ts:305); after a lost write  *)
+(* it reloads the record (line 315). It applies the outcome only while    *)
+(* the fingerprint is the one the decision saw; otherwise it returns the  *)
+(* record unwritten (line 309, transitions.ts:305). The write is sent     *)
+(* with the Now() of this step.                                           *)
 CommitLoad(w) ==
-  LET c == wk[w] IN
+  LET c == wk[w]
+      base == IF c.tries = 0 THEN c.snap ELSE rec
+  IN
   /\ c.pc = "commitLoad"
-  /\ SetW(w, IF <<rec.period, rec.attempt>> # c.fp
-             THEN [c EXCEPT !.pc = "release", !.snap = rec]
-             ELSE LET applied == IF rec.status = "canceled" THEN EndedApply(rec, c)
-                                 ELSE LiveApply(rec, c)
+  /\ SetW(w, IF <<base.period, base.attempt>> # c.fp
+             THEN [c EXCEPT !.pc = "release", !.snap = base]
+             ELSE LET applied == IF base.status = "canceled" THEN EndedApply(base, c)
+                                 ELSE LiveApply(base, c)
                   IN [c EXCEPT !.pc = "commitWrite", !.snap = Finalized(applied),
-                               !.at = rec.rev])
+                               !.at = base.rev])
   /\ UNCHANGED <<now, rec, keys, keyOut, paid, recorded, crashes>>
 
-(* The commit write (engine.ts:295-300). A lost compare-and-set reloads  *)
-(* and tries again; the fifth loss throws (lines 291, 302-304).           *)
+(* The commit write (engine.ts:310-314). A lost compare-and-set reloads  *)
+(* and tries again; the fifth loss after a reload throws (lines 306,      *)
+(* 312-316).                                                              *)
 CommitWrite(w) ==
   LET c == wk[w] IN
   /\ c.pc = "commitWrite"
@@ -275,7 +280,7 @@ CommitWrite(w) ==
           /\ rec' = r
           /\ recorded' = IF c.out = "succeeded" THEN recorded \cup {c.key[1]} ELSE recorded
           /\ SetW(w, [c EXCEPT !.pc = "release", !.snap = r])
-     ELSE /\ SetW(w, IF c.tries + 1 < 5 THEN [c EXCEPT !.pc = "commitLoad", !.tries = @ + 1]
+     ELSE /\ SetW(w, IF c.tries < 5 THEN [c EXCEPT !.pc = "commitLoad", !.tries = @ + 1]
                      ELSE Idle)
           /\ UNCHANGED <<rec, recorded>>
   /\ UNCHANGED <<now, keys, keyOut, paid, crashes>>

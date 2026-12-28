@@ -64,7 +64,7 @@ const STEPS = new Map([
   ["Pin", "the attempt is pinned"],
   ["PinReply", "the worker sends the charge"],
   ["Charge", "the provider answers"],
-  ["CommitLoad", "the worker reloads to commit"],
+  ["CommitLoad", "the worker applies the outcome"],
   ["CommitWrite", "the commit write lands"],
   ["Release", "the outbox is delivered"],
   ["ReleaseWrite", "the release write lands"],

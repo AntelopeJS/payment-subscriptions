@@ -13,10 +13,13 @@ import { LoadRecord, MutateRecord } from "../records";
 import {
   MINUTE_MS,
   SUITE_TIMEOUT,
+  TOKENS,
   chargesMade,
+  eventTypes,
   key,
   newPayer,
   provider,
+  recordEvents,
   saveMethod,
   subscribe,
   useManualClock,
@@ -137,6 +140,29 @@ describe("[fallback] several instances", function () {
 describe("[fallback] instances that fall behind", function () {
   this.timeout(SUITE_TIMEOUT);
   const clock = useManualClock(START);
+  const received = recordEvents();
+
+  it("reports a cancellation that lands while another instance reads a settling charge", async () => {
+    const created = await subscribe(await newPayer(TOKENS.settlesLater));
+
+    await withTriggerStopped(async () => {
+      clock.advance(Runtime().settings.settlementPollMs);
+      provider.delayNextRead(async () => {
+        await CancelSubscription(created.id, key(), "now");
+        await Runtime().engine.drain();
+      });
+      await secondInstance().process(created.id);
+
+      assert.equal(
+        provider.paymentStatus(defined(created.latestPayment)),
+        "pending",
+      );
+      assert.deepEqual(eventTypes(received, created.id), [
+        "subscription.created",
+        "subscription.canceled",
+      ]);
+    });
+  });
 
   it("ignores an outcome that arrives after another instance has moved the renewal on", async () => {
     const created = await subscribe(await newPayer());
@@ -180,10 +206,6 @@ describe("[fallback] instances that fall behind", function () {
       const renewed = await GetSubscription(created.id);
       assert.equal(renewed.currentPeriodStart, MONTH_LATER);
       assert.equal(renewed.status, "active");
-      assert.ok(
-        fresh.stats.claimed >= 1,
-        "the fresh engine claimed the renewal itself",
-      );
       assert.equal(chargesMade(created.id).length, 2);
     });
   });

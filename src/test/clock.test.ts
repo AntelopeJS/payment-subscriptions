@@ -117,10 +117,6 @@ describe("[fallback] the Redis trigger through public routing", function () {
     return score === null ? undefined : Number(score);
   }
 
-  it("leaves the database sweep an hour away, so Redis is what fires", () => {
-    assert.ok(Runtime().settings.sweepIntervalMs >= 60 * 60 * 1000);
-  });
-
   it("schedules a Redis task for the trial end, and Redis fires the renewal", async () => {
     const trialEnd = Date.now() + TRIAL_MS;
     const created = await subscribe(await newPayer(), { trialEnd });

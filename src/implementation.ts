@@ -28,6 +28,7 @@ import {
   LoadRecord,
   type RecordPatch,
   type SubscriptionRecord,
+  UnwritableKey,
 } from "./records";
 
 const WRITE_ATTEMPTS = 5;
@@ -226,6 +227,20 @@ function assertPeriodHasEnd(record: SubscriptionRecord): void {
   );
 }
 
+function assertWritable(record: SubscriptionRecord): void {
+  const { reference, customer, paymentMethod, metadata } = record;
+  const field = UnwritableKey({ reference, customer, paymentMethod });
+  if (field !== undefined)
+    throw new InvalidSubscriptionRequestError(
+      `${field} cannot be stored: it must be a string`,
+    );
+  const unwritable = UnwritableKey(metadata ?? {});
+  if (unwritable === undefined) return;
+  throw new InvalidSubscriptionRequestError(
+    `metadata key ${unwritable} cannot be stored: a key must be non-empty, contain no "." and not start with "$", and its value must be a string`,
+  );
+}
+
 async function CreateSubscription(
   request: SubscriptionRequest,
   idempotencyKey: string,
@@ -244,6 +259,7 @@ async function CreateSubscription(
     settings,
   });
   assertPeriodHasEnd(record);
+  assertWritable(record);
   record.providerReference =
     (await wrappingProviderFailure(
       schedule.register(ToSubscription(record), provider),

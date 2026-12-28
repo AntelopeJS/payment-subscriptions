@@ -324,7 +324,7 @@ export class Engine {
   }
 
   async release(record: SubscriptionRecord): Promise<void> {
-    const deliveredIds = await Deliver(record.outbox);
+    const deliveredIds = await Deliver(record);
     const delivered = new Set(deliveredIds);
     const failed = deliveredIds.length < record.outbox.length;
     let current: SubscriptionRecord | undefined = record;

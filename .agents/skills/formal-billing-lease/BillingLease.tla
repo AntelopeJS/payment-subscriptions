@@ -315,9 +315,9 @@ CommitWrite(w) ==
 
 (* ------------------------------ release -------------------------------- *)
 
-(* The outbox is delivered (engine.ts:356); the release patch empties it, *)
+(* The outbox is delivered (engine.ts:357); the release patch empties it, *)
 (* sets dueAt to the next action, and drops the lease when this worker    *)
-(* owns it (lines 370-388).                                               *)
+(* owns it (lines 371-389).                                               *)
 ReleasePatch(w, r) ==
   [r EXCEPT !.outbox = FALSE, !.dueAt = r.nextAt,
             !.owner = IF r.owner = w THEN NoWorker ELSE r.owner,
@@ -330,7 +330,7 @@ Release(w) ==
   /\ UNCHANGED <<now, rec, keys, keyOut, paid, recorded, crashes>>
 
 (* The release write: a lost compare-and-set reloads and tries again, up *)
-(* to five writes (engine.ts:359-367).                                    *)
+(* to five writes (engine.ts:360-368).                                    *)
 ReleaseWrite(w) ==
   LET c == wk[w] IN
   /\ c.pc = "releaseWrite"

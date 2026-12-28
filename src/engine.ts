@@ -348,7 +348,8 @@ export class Engine {
     patch: RecordPatch,
   ): Promise<SubscriptionRecord | undefined> {
     const written = await MutateRecord(record, patch);
-    if (written) this.listener(written);
+    if (written && (record.dueAt !== null || written.dueAt !== null))
+      this.listener(written);
     return written;
   }
 

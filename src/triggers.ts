@@ -120,7 +120,8 @@ function RedisTrigger(
           ? scheduler.removeTask(HANDLER_NAME, record._id)
           : scheduler.addTask(
               HANDLER_NAME,
-              Date.now() + RealDelayUntil(record.dueAt),
+              Date.now() +
+                RealDelayUntil(Math.max(record.dueAt, record.leaseUntil)),
               record._id,
             );
       void reporting("scheduling", task);

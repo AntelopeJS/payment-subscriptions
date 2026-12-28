@@ -249,8 +249,8 @@ async function CreateSubscription(
       schedule.register(ToSubscription(record), provider),
     )) ?? null;
   if (!(await InsertRecord(record))) return replayCreation(id, provider);
-  engine.notify(record);
   if (record.phase === "live") {
+    engine.notify(record);
     engine.processInBackground(id);
     return ToSubscription(record);
   }

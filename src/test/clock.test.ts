@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mock } from "node:test";
 import { GetClient } from "@antelopejs/interface-redis";
+import { Events } from "@antelopejs/interface-core/modules";
 import { runTasks } from "@antelopejs/interface-redis-scheduler";
 import { setTimeout as delay } from "node:timers/promises";
 import {
@@ -10,7 +11,7 @@ import {
 
 import { Engine } from "../engine";
 import { Runtime } from "../runtime";
-import { ActiveClock } from "../index";
+import { ActiveClock, start, stop } from "../index";
 import { ChooseTrigger } from "../triggers";
 import {
   CLOCK_UNDER_TEST,
@@ -29,6 +30,7 @@ const POLL_MS = 50;
 const REDIS_TASKS = "SchedulerUtil.Tasks";
 const TASK_PREFIX = "payment-subscriptions:";
 const SCHEDULING_SLACK_MS = 50;
+const SWEPT_SUBSCRIPTIONS = 5;
 const START = Date.UTC(2027, 8, 1, 6);
 const MONTH_LATER = Date.UTC(2027, 9, 1, 6);
 
@@ -163,6 +165,66 @@ describe("[fallback] the Redis trigger through public routing", function () {
     assert.ok(
       isRenewed(await GetSubscription(created.id)),
       "the database sweep renews it",
+    );
+  });
+});
+
+describe("[fallback] a module stopped in the middle of a sweep", function () {
+  this.timeout(SUITE_TIMEOUT);
+  const clock = useManualClock(START);
+
+  it("records the charge in progress and leaves the other renewals to the next start", async () => {
+    const ids: string[] = [];
+
+    await withTriggerStopped(async () => {
+      while (ids.length < SWEPT_SUBSCRIPTIONS) {
+        const created = await subscribe(await newPayer(), {
+          trialEnd: START + DAY_MS,
+        });
+        ids.push(created.id);
+      }
+      clock.advance(DAY_MS);
+
+      const { engine } = Runtime();
+      const perform = engine.perform.bind(engine);
+      const stopped = new Promise<void>((resolve) => {
+        mock.method(
+          engine,
+          "perform",
+          async (...args: Parameters<typeof perform>) => {
+            const outcome = await perform(...args);
+            if (ids.includes(args[0]._id)) {
+              mock.restoreAll();
+              resolve(stop());
+            }
+            return outcome;
+          },
+        );
+      });
+      await start();
+      Events.ModulesStarted.emit();
+      await stopped;
+
+      const charged = ids.filter((id) => chargesMade(id).length > 0);
+      assert.equal(charged.length, 1, "no charge starts after the stop");
+      const subscriptions = await Promise.all(
+        ids.map((id) => GetSubscription(id)),
+      );
+      assert.deepEqual(
+        subscriptions.filter(isRenewed).map(({ id }) => id),
+        charged,
+        "the charge in progress is recorded before the stop returns",
+      );
+    });
+
+    for (const id of ids) {
+      const renewed = await waitFor(() => GetSubscription(id), isRenewed);
+      assert.ok(isRenewed(renewed), `still ${renewed.status} after the start`);
+    }
+    assert.deepEqual(
+      ids.map((id) => chargesMade(id).length),
+      ids.map(() => 1),
+      "every renewal is charged exactly once",
     );
   });
 });

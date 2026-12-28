@@ -133,10 +133,11 @@ export class Engine {
     this.listener(record);
   }
 
-  async sweep(): Promise<void> {
+  async sweep(isStopped = () => false): Promise<void> {
     await EnsureInstance();
     const ids = await DueRecordIds(Now(), this.settings.batchSize);
     for (const id of ids) {
+      if (isStopped()) return;
       await this.process(id);
     }
   }

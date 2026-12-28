@@ -83,7 +83,7 @@ Node runs other callbacks at every `await`, so database answers, provider answer
 | `Release`, `ReleaseWrite`, `ReleaseLoad` | `release` and `releasePatch` (engine.ts:316-346) |
 | `Crash` | a process that dies: whatever it held is gone and its lease stays (engine.ts:153-155 for the throws that end a process the same way) |
 | `Tick` | the clock (clock.ts:9-11) |
-| no action | `sweep` and the triggers only start `process` (engine.ts:132-145, triggers.ts); `Load` is enabled whenever the record is claimable |
+| no action | `sweep` and the triggers only start `process` (engine.ts:136-151, triggers.ts); `Load` is enabled whenever the record is claimable |
 
 The sync commit is `a5e40c6` on AntelopeJS/payment-subscriptions `campaign/integration`. `src/engine.ts` last changed in `b7f47ad`, `src/transitions.ts` and `src/records.ts` in `bc1ae04`.
 

@@ -67,8 +67,8 @@ Claimable(r) ==                                                \* engine.ts:186-
   /\ r.dueAt # Null /\ r.dueAt <= now
   /\ r.owner = NoWorker \/ r.leaseUntil <= now
 
-(* The key the record's next charge carries: Decide (transitions.ts:59-73) *)
-(* and ChargeKey (transitions.ts:75-80).                                  *)
+(* The key the record's next charge carries: Decide (transitions.ts:60-74) *)
+(* and ChargeKey (transitions.ts:76-81).                                  *)
 NextKey(r) ==
   IF r.status = "past_due" THEN <<r.period, r.attempt>> ELSE <<r.period + 1, 0>>
 
@@ -195,12 +195,12 @@ Remember(k, o) ==
   /\ keyOut' = [x \in DOMAIN keyOut \cup {k} |-> IF x = k THEN o ELSE keyOut[x]]
 
 (* An error that is not a refusal: reconcile once the replay deadline of  *)
-(* the record the worker charged has passed, else retry (engine.ts:274-288). *)
+(* the record the worker charged has passed, else retry (engine.ts:275-289). *)
 ErrorOut(c) ==
   IF c.snap.replayUntil = Null \/ now >= c.snap.replayUntil THEN "reconcile" ELSE "error"
 
 (* The provider gets the charge with key payment-subscriptions:<id>:     *)
-(* <period>:<attempt> (engine.ts:291-303), sent at `sent`. A key it still *)
+(* <period>:<attempt> (engine.ts:292-304), sent at `sent`. A key it still *)
 (* keeps answers the first charge again. Otherwise the charge succeeds,   *)
 (* is declined, succeeds but its answer is lost on the way back, or never *)
 (* reaches the provider.                                                  *)
@@ -232,7 +232,7 @@ Charge(w) ==
 
 (* ------------------------------ commit --------------------------------- *)
 
-(* Apply on a live record (transitions.ts:132-236): what each outcome    *)
+(* Apply on a live record (transitions.ts:133-237): what each outcome    *)
 (* writes, and whether it raises events.                                 *)
 LiveApply(r, c) ==
   CASE c.out = "succeeded" ->
@@ -250,7 +250,7 @@ LiveApply(r, c) ==
     [] c.out = "error" -> [r EXCEPT !.nextAt = now + Backoff]
     [] c.out = "reconcile" -> [r EXCEPT !.reconcile = TRUE, !.nextAt = Null]
 
-(* Apply on a canceled record (transitions.ts:254-296).                  *)
+(* Apply on a canceled record (transitions.ts:255-297).                  *)
 EndedApply(r, c) ==
   CASE c.out = "succeeded" ->
          [r EXCEPT !.pinned = FALSE, !.replayUntil = Null, !.reconcile = FALSE,
@@ -266,7 +266,7 @@ EndedApply(r, c) ==
 Finalized(r) == [r EXCEPT !.dueAt = IF r.outbox THEN now ELSE r.nextAt]
 
 (* The commit patch also drops the lease when no event waits in the       *)
-(* outbox and this worker owns it (engine.ts:329-335).                    *)
+(* outbox and this worker owns it (engine.ts:330-336).                    *)
 CommitPatch(w, r) ==
   LET f == Finalized(r) IN
   IF ~f.outbox /\ f.owner = w
@@ -279,10 +279,10 @@ AfterAct(w, c, r) ==
   IF ~r.outbox /\ r.owner # w THEN Idle ELSE [c EXCEPT !.pc = "release", !.snap = r]
 
 (* commit first takes the record this worker last wrote, the claimed or  *)
-(* pinned one, with no database read (engine.ts:319); after a lost write  *)
-(* it reloads the record (line 338). It applies the outcome only while    *)
+(* pinned one, with no database read (engine.ts:320); after a lost write  *)
+(* it reloads the record (line 339). It applies the outcome only while    *)
 (* the fingerprint is the one the decision saw; otherwise it returns the  *)
-(* record unwritten (line 323, transitions.ts:305). The write is sent     *)
+(* record unwritten (line 324, transitions.ts:306). The write is sent     *)
 (* with the Now() of this step.                                           *)
 CommitLoad(w) ==
   LET c == wk[w]
@@ -297,9 +297,9 @@ CommitLoad(w) ==
                                !.at = base.rev])
   /\ UNCHANGED <<now, rec, keys, keyOut, paid, recorded, crashes>>
 
-(* The commit write (engine.ts:336-338). A lost compare-and-set reloads  *)
-(* and tries again; the fifth loss after a reload throws (lines 320,      *)
-(* 340-342).                                                              *)
+(* The commit write (engine.ts:337-339). A lost compare-and-set reloads  *)
+(* and tries again; the fifth loss after a reload throws (lines 321,      *)
+(* 341-343).                                                              *)
 CommitWrite(w) ==
   LET c == wk[w] IN
   /\ c.pc = "commitWrite"
@@ -315,9 +315,9 @@ CommitWrite(w) ==
 
 (* ------------------------------ release -------------------------------- *)
 
-(* The outbox is delivered (engine.ts:355); the release patch empties it, *)
+(* The outbox is delivered (engine.ts:356); the release patch empties it, *)
 (* sets dueAt to the next action, and drops the lease when this worker    *)
-(* owns it (lines 369-387).                                               *)
+(* owns it (lines 370-388).                                               *)
 ReleasePatch(w, r) ==
   [r EXCEPT !.outbox = FALSE, !.dueAt = r.nextAt,
             !.owner = IF r.owner = w THEN NoWorker ELSE r.owner,
@@ -330,7 +330,7 @@ Release(w) ==
   /\ UNCHANGED <<now, rec, keys, keyOut, paid, recorded, crashes>>
 
 (* The release write: a lost compare-and-set reloads and tries again, up *)
-(* to five writes (engine.ts:358-366).                                    *)
+(* to five writes (engine.ts:359-367).                                    *)
 ReleaseWrite(w) ==
   LET c == wk[w] IN
   /\ c.pc = "releaseWrite"
@@ -392,7 +392,7 @@ OneChargePerPeriod == \A p \in 1..Periods : paid[p] <= 1
 (* holds the pinned attempt for that period, and either its replay        *)
 (* deadline has passed, so the next claim flags it (engine.ts:247-252),   *)
 (* or the provider answers its key with that success, so the next claim   *)
-(* replays it before the deadline (engine.ts:301).                        *)
+(* replays it before the deadline (engine.ts:302).                        *)
 NoLostOutcome ==
   \A p \in 1..Periods :
     paid[p] > 0 /\ p \notin recorded =>

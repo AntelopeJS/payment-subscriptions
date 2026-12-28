@@ -49,7 +49,7 @@ Run `--full` when a change touches a file in the coverage record below, or this 
 | `NoLostOutcome` | A period the provider charged and no commit recorded stays recoverable: the record is held for reconciliation, or it keeps the pinned attempt, and the next claim either replays its key (the provider answers that success) or, past the deadline, holds the record. | The customer paid, and the subscription says past due or ends. | holds | holds |
 | `Progress` | A live record that is neither ended, held nor past the model's last period always has a due time, so a sweep claims it again. | A renewal stops and nobody is told. | holds | holds |
 
-`TypeOK` holds too. The plan's `KeyStable` rule ("every charge for one period and attempt carries one key") holds by construction: `ChargeKey` builds the key from the period and attempt of the decision (transitions.ts:75-80), and the model sends exactly that key. The plan's guess that `pinAttemptMethod` could move an attempt to a new key is wrong: the pin writes only the method and the deadline (engine.ts:219-224), and only a commit of a decline moves `attempt` (transitions.ts:181-188). A takeover decides from the record it claimed, so it charges the same period and attempt.
+`TypeOK` holds too. The plan's `KeyStable` rule ("every charge for one period and attempt carries one key") holds by construction: `ChargeKey` builds the key from the period and attempt of the decision (transitions.ts:76-81), and the model sends exactly that key. The plan's guess that `pinAttemptMethod` could move an attempt to a new key is wrong: the pin writes only the method and the deadline (engine.ts:219-224), and only a commit of a decline moves `attempt` (transitions.ts:182-189). A takeover decides from the record it claimed, so it charges the same period and attempt.
 
 ## No finding on campaign/integration
 
@@ -75,13 +75,13 @@ Node runs other callbacks at every `await`, so database answers, provider answer
 | Model action | Code |
 | --- | --- |
 | `Init` | a live, active record due now, with no lease and no pinned attempt (records.ts:28-68) |
-| `Load`, `Claim` | the read, by ID (engine.ts:163) or in the sweep's query for due records (line 138); `claim`: Now(), the due and lease checks, the lease write (lines 182-197); `act` then returns early or decides and performs (engine.ts:199-204, transitions.ts:59-73) |
+| `Load`, `Claim` | the read, by ID (engine.ts:163) or in the sweep's query for due records (line 138); `claim`: Now(), the due and lease checks, the lease write (lines 182-197); `act` then returns early or decides and performs (engine.ts:199-204, transitions.ts:60-74) |
 | `Hold` | a sweep keeps the copy its query returned while it processes the records before it, so `claim` reads Now() later than the copy was read (engine.ts:138-141, 185). When that copy cannot be claimed, the reload (line 163) is another `Load` |
-| `AfterClaim` | `perform`'s held and expired-replay checks (engine.ts:246-252) and the fingerprint the decision keeps (transitions.ts:46-57) |
+| `AfterClaim` | `perform`'s held and expired-replay checks (engine.ts:246-252) and the fingerprint the decision keeps (transitions.ts:47-58) |
 | `Pin`, `PinReply` | `pinAttemptMethod` (engine.ts:212-225), its lost compare-and-set throwing (lines 253-255, 169-171), and the deadline recheck (lines 257-265) |
-| `Charge` | `charge` with `ChargeKey` (engine.ts:291-303, transitions.ts:75-80), the outcome and error mapping (engine.ts:267-288, transitions.ts:37-44) |
-| `CommitLoad`, `CommitWrite` | `commit`: a first write from the record `perform` left, with no load, then a reload before each of five more writes, then the throw; `Apply` with its fingerprint check and `Finalize` before every write, and the lease dropped when the outbox is empty (engine.ts:313-343, 84-99; transitions.ts:132-236, 254-310); `processClaimed` then skips `release` when the record has an empty outbox and no lease of this instance (engine.ts:166-168) |
-| `Release`, `ReleaseWrite`, `ReleaseLoad` | `release` and `releasePatch` (engine.ts:354-387) |
+| `Charge` | `charge` with `ChargeKey` (engine.ts:292-304, transitions.ts:76-81), the outcome and error mapping (engine.ts:267-289, transitions.ts:38-45) |
+| `CommitLoad`, `CommitWrite` | `commit`: a first write from the record `perform` left, with no load, then a reload before each of five more writes, then the throw; `Apply` with its fingerprint check and `Finalize` before every write, and the lease dropped when the outbox is empty (engine.ts:314-344, 84-99; transitions.ts:133-237, 255-311); `processClaimed` then skips `release` when the record has an empty outbox and no lease of this instance (engine.ts:166-168) |
+| `Release`, `ReleaseWrite`, `ReleaseLoad` | `release` and `releasePatch` (engine.ts:355-388) |
 | `Crash` | a process that dies: whatever it held is gone and its lease stays (engine.ts:169-171 for the throws that end a process the same way) |
 | `Tick` | the clock (clock.ts:9-11) |
 | no action | the triggers only start `sweep` or `process` (engine.ts:136-155, triggers.ts); `Load` is enabled whenever the record is claimable |
@@ -94,14 +94,14 @@ The provider keeps a key for any request sent before its first receipt of that k
 
 The model also leaves out:
 
-- settlement: a pending charge, `GetPayment` and the `settle` decision (transitions.ts:63-65, 195-205).
+- settlement: a pending charge, `GetPayment` and the `settle` decision (transitions.ts:64-66, 196-206).
 - the other writers of the record: creation (implementation.ts:84-198), plan and method changes, and cancellation.
 - refusals other than a decline (`CustomerNotFoundError` and the rest, engine.ts:38-49), which commit as a decline does.
-- an outbox delivery that fails; the model always delivers it (engine.ts:355).
-- two `process` calls of one instance, which share an instance id: only `commit`, `processClaimed` and `releasePatch` read it (engine.ts:331, 166, 382), and the `release-clears-any-lease` scratch change below shows that dropping that check breaks no rule.
+- an outbox delivery that fails; the model always delivers it (engine.ts:356).
+- two `process` calls of one instance, which share an instance id: only `commit`, `processClaimed` and `releasePatch` read it (engine.ts:332, 166, 383), and the `release-clears-any-lease` scratch change below shows that dropping that check breaks no rule.
 - clock skew between instances, more than one subscription, and more than one renewal.
 
-Two scratch changes break no rule, as the docs say they should not ("A lease is not an idempotency guarantee", docs/2.renewal-clock.md:66-67). `release-clears-any-lease` (`releasePatch` drops whatever lease the record holds, engine.ts:382-385) exits 0 in both configurations. `claim-ignores-lease` (`claim` takes a record a live peer still leases, engine.ts:188) exits 0 in both configurations too. The revision compare-and-set and the pinned attempt keep each period to one charge. The lease only keeps two instances from doing the same work.
+Two scratch changes break no rule, as the docs say they should not ("A lease is not an idempotency guarantee", docs/2.renewal-clock.md:66-67). `release-clears-any-lease` (`releasePatch` drops whatever lease the record holds, engine.ts:383-386) exits 0 in both configurations. `claim-ignores-lease` (`claim` takes a record a live peer still leases, engine.ts:188) exits 0 in both configurations too. The revision compare-and-set and the pinned attempt keep each period to one charge. The lease only keeps two instances from doing the same work.
 
 ## Confirm the check can fail
 
@@ -113,8 +113,8 @@ On a scratch copy of this folder (with `node_modules` reachable, for example a s
 | `drop-recheck`: no deadline recheck after the pin (engine.ts:257-265): `PinReply` always sends | default holds; replay guarantee `BROKEN OneChargePerPeriod`, 13 states | replay guarantee `BROKEN OneChargePerPeriod`, 15 states |
 | `claim-without-revision`: the claim write ignores `revision` (engine.ts:190, records.ts:188-195): `Claim` always writes and keeps its stale copy | `BROKEN OneChargePerPeriod: Initial -> Load -> Load -> Claim -> Pin -> PinReply -> Charge -> Claim -> Pin -> PinReply -> Charge` | same |
 | `pin-without-revision`: the pin write ignores `revision` (engine.ts:220): `Pin` always writes | `BROKEN OneChargePerPeriod`, 13 states | same |
-| `commit-ignores-fingerprint`: `Apply` skips its fingerprint check (transitions.ts:305): `CommitLoad` always applies | default holds; replay guarantee `BROKEN NoLostOutcome`, 25 states | same |
-| `reconcile-without-flag`: the reconcile outcome clears `nextActionAt` without setting `reconciliationRequired` (transitions.ts:227-230) | `BROKEN Progress: Initial -> Load -> Claim -> Pin -> PinReply -> Charge -> CommitLoad -> CommitWrite` | same |
+| `commit-ignores-fingerprint`: `Apply` skips its fingerprint check (transitions.ts:306): `CommitLoad` always applies | default holds; replay guarantee `BROKEN NoLostOutcome`, 25 states | same |
+| `reconcile-without-flag`: the reconcile outcome clears `nextActionAt` without setting `reconciliationRequired` (transitions.ts:228-231) | `BROKEN Progress: Initial -> Load -> Claim -> Pin -> PinReply -> Charge -> CommitLoad -> CommitWrite` | same |
 | `no-margin`, no code change: the provider forgets a key at its first receipt plus `guaranteedReplayMs`, measured when the request arrives | default holds; replay guarantee `BROKEN OneChargePerPeriod: Initial -> Load -> Claim -> Tick -> Pin -> PinReply -> Charge -> Tick -> Load -> Claim -> Tick -> Charge` | same |
 
 Every scratch run in the table exited 1. With the edits dropped, both configurations exit 0.

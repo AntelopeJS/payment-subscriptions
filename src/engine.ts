@@ -269,6 +269,7 @@ export class Engine {
       return {
         kind: RESULT_OF_PAYMENT[payment.status],
         payment: payment.id,
+        reported: payment,
         record,
       };
     } catch (error) {

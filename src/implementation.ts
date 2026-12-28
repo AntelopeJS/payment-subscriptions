@@ -139,6 +139,8 @@ async function completeCreation(
       refusal: outcome.reason ?? null,
     });
     if (!isRefused) return replayCreation(record._id, provider);
+    if (outcome.reported && record.attemptStartedAt === null)
+      throw new SubscriptionPaymentError(outcome.reported);
     throw await refusalOf(record, outcome.payment, outcome.reason, provider);
   }
   const live = await engine.commit(record, decided, outcome, {

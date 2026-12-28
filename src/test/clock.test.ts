@@ -34,6 +34,10 @@ const WAIT_MS = 8_000;
 const POLL_MS = 50;
 const STOP_LEAD_MS = 200;
 const REDIS_TASKS = "SchedulerUtil.Tasks";
+const SCHEDULER_CHANNEL = "SchedulerUtil";
+const DUE_TOGETHER = 3;
+const CHARGE_MS = 200;
+const HANDED_BACK_WITHIN_MS = 5_000;
 const TASK_PREFIX = "payment-subscriptions:";
 const SCHEDULING_SLACK_MS = 50;
 const SWEPT_SUBSCRIPTIONS = 5;
@@ -59,6 +63,24 @@ async function taskScore(id: string): Promise<number | undefined> {
     await GetClient()
   ).zscore(REDIS_TASKS, `${TASK_PREFIX}${id}`);
   return score === null ? undefined : Number(score);
+}
+
+function holdCharges(ids: string[], ms: number): Promise<void> {
+  const { engine } = Runtime();
+  const perform = engine.perform.bind(engine);
+  return new Promise((resolve) => {
+    mock.method(
+      engine,
+      "perform",
+      async (...args: Parameters<typeof perform>) => {
+        const outcome = await perform(...args);
+        if (!ids.includes(args[0]._id)) return outcome;
+        resolve();
+        await delay(ms);
+        return outcome;
+      },
+    );
+  });
 }
 
 function isRenewed(subscription: Subscription): boolean {
@@ -306,6 +328,63 @@ describe("[fallback] the Redis trigger while the module is stopped", function ()
     if (CLOCK_UNDER_TEST !== "redis") this.skip();
   });
 
+  for (const [when, dueDuringCharge] of [
+    ["when it stops during the first", 0],
+    ["with those that fell due during the first", 2],
+  ] as const) {
+    it(`hands back the due tasks it has not run, ${when}`, async () => {
+      const ids: string[] = [];
+      while (ids.length < DUE_TOGETHER + dueDuringCharge) {
+        ids.push((await subscribe(await newPayer())).id);
+      }
+      clock.advanceTo(MONTH_LATER);
+      const charging = holdCharges(ids, CHARGE_MS);
+      const client = await GetClient();
+      const makeDue = (due: string[]) =>
+        client.zadd(
+          REDIS_TASKS,
+          ...due.flatMap((id) => [Date.now(), `${TASK_PREFIX}${id}`]),
+        );
+      await makeDue(ids.slice(0, DUE_TOGETHER));
+      const batch = runTasks();
+      await charging;
+      if (dueDuringCharge > 0) await makeDue(ids.slice(DUE_TOGETHER));
+      mock.restoreAll();
+      let announcements = 0;
+      const otherInstance = client.duplicate();
+      await otherInstance.subscribe(SCHEDULER_CHANNEL);
+      otherInstance.on("message", () => (announcements += 1));
+
+      await withTriggerStopped(async () => {
+        const waiting = ids.filter((id) => chargesMade(id).length === 1);
+        assert.equal(waiting.length, ids.length - 1, "only one was charged");
+        for (const id of waiting) {
+          const score = await taskScore(id);
+          assert.ok(
+            score !== undefined && score < Date.now() + HANDED_BACK_WITHIN_MS,
+            `${id} is due but its task is ${score ?? "gone"}`,
+          );
+        }
+        await waitFor(
+          () => Promise.resolve(announcements),
+          (count) => count > 0,
+        );
+        assert.ok(announcements > 0, "the other instances are told");
+      });
+      await batch;
+      await otherInstance.quit();
+
+      for (const id of ids) {
+        const renewed = await waitFor(
+          () => GetSubscription(id),
+          ({ currentPeriodStart }) => currentPeriodStart === MONTH_LATER,
+        );
+        assert.equal(renewed.currentPeriodStart, MONTH_LATER);
+        assert.equal(chargesMade(id).length, 2, "each renewal is charged once");
+      }
+    });
+  }
+
   it("renews nothing when the scheduler fires a due task after stop", async () => {
     const created = await subscribe(await newPayer());
 
@@ -328,21 +407,8 @@ describe("[fallback] the Redis trigger while the module is stopped", function ()
   it("schedules the next renewal of a charge that ends while the module stops", async () => {
     const created = await subscribe(await newPayer());
     clock.advanceTo(MONTH_LATER);
-    const { engine } = Runtime();
-    const perform = engine.perform.bind(engine);
-    const charged = new Promise<void>((resolve) => {
-      mock.method(
-        engine,
-        "perform",
-        async (...args: Parameters<typeof perform>) => {
-          const outcome = await perform(...args);
-          resolve();
-          await delay(STOP_LEAD_MS);
-          return outcome;
-        },
-      );
-    });
-    engine.processInBackground(created.id);
+    const charged = holdCharges([created.id], STOP_LEAD_MS);
+    Runtime().engine.processInBackground(created.id);
     await charged;
     mock.restoreAll();
 

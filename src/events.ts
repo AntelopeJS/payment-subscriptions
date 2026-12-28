@@ -39,12 +39,18 @@ export function RaiseEvent(
   };
 }
 
-async function deliverOne(event: StoredEvent): Promise<boolean> {
+async function deliverOne(
+  event: StoredEvent,
+  metadata: SubscriptionRecord["metadata"],
+): Promise<boolean> {
   const delivered: SubscriptionEvent = {
     id: event.id,
     type: event.type,
     createdAt: event.createdAt,
-    subscription: event.subscription,
+    subscription:
+      metadata === null
+        ? event.subscription
+        : { ...event.subscription, metadata },
   };
   if (event.payment !== null) delivered.payment = event.payment;
   const outcomes = await Promise.allSettled(
@@ -55,10 +61,13 @@ async function deliverOne(event: StoredEvent): Promise<boolean> {
   return outcomes.every((outcome) => outcome.status === "fulfilled");
 }
 
-export async function Deliver(events: StoredEvent[]): Promise<string[]> {
+export async function Deliver({
+  outbox,
+  metadata,
+}: SubscriptionRecord): Promise<string[]> {
   const delivered: string[] = [];
-  for (const event of events) {
-    if (!(await deliverOne(event))) break;
+  for (const event of outbox) {
+    if (!(await deliverOne(event, metadata))) break;
     delivered.push(event.id);
   }
   return delivered;

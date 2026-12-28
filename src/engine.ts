@@ -192,7 +192,7 @@ export class Engine {
     const outcome = await this.perform(record, decided);
     const committed = await this.commit(record, decided, outcome);
     if (record.status !== "canceled" && committed.status === "canceled") {
-      await this.releaseScheduleFor(record._id);
+      await this.releaseScheduleFor(committed);
     }
     return committed;
   }
@@ -329,7 +329,7 @@ export class Engine {
   }
 
   async release(record: SubscriptionRecord): Promise<void> {
-    const deliveredIds = await Deliver(record.outbox);
+    const deliveredIds = await Deliver(record);
     const delivered = new Set(deliveredIds);
     const failed = deliveredIds.length < record.outbox.length;
     let current: SubscriptionRecord | undefined = record;
@@ -363,24 +363,18 @@ export class Engine {
     return patch;
   }
 
-  async releaseScheduleFor(id: string): Promise<void> {
-    const record = await LoadRecord(id);
-    if (!record) return;
+  async releaseScheduleFor(record: SubscriptionRecord): Promise<void> {
     try {
-      await this.releaseSchedule(record);
+      await this.schedule.release(
+        ToSubscription(record),
+        record.providerReference ?? undefined,
+        providerOf(record),
+      );
     } catch (error) {
       Logging.Warn(
-        `payment-subscriptions: releasing ${id} with the provider failed`,
+        `payment-subscriptions: releasing ${record._id} with the provider failed`,
         error,
       );
     }
-  }
-
-  private async releaseSchedule(record: SubscriptionRecord): Promise<void> {
-    await this.schedule.release(
-      ToSubscription(record),
-      record.providerReference ?? undefined,
-      providerOf(record),
-    );
   }
 }

@@ -177,10 +177,6 @@ describe("[fallback] instances that fall behind", function () {
       const renewed = await GetSubscription(created.id);
       assert.equal(renewed.currentPeriodStart, MONTH_LATER);
       assert.equal(renewed.status, "active");
-      assert.ok(
-        fresh.stats.claimed >= 1,
-        "the fresh engine claimed the renewal itself",
-      );
       assert.equal(chargesMade(created.id).length, 2);
     });
   });

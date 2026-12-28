@@ -41,8 +41,8 @@ export async function start(): Promise<void> {
 export async function stop(): Promise<void> {
   Events.ModulesStarted.unregister(startTrigger);
   await trigger?.stop();
-  trigger = undefined;
   await Runtime().engine.drain();
+  trigger = undefined;
 }
 
 export function destroy(): void {

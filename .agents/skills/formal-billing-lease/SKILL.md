@@ -26,8 +26,8 @@ Java 11 or later comes from `$JAVA`, else `java` on PATH, else the `eclipse-temu
 
 | Configuration | Last tick | States (default, replay guarantee) | Wall time |
 | --- | --- | --- | --- |
-| CI (`<config>.ci.cfg`) | 4 | 931,043, 2,358,551 | 14.3 s |
-| Full (`<config>.cfg`) | 5 | 4,169,994, 13,265,002 | 52.3 s |
+| CI (`<config>.ci.cfg`) | 4 | 824,360, 2,116,691 | 14.3 s |
+| Full (`<config>.cfg`) | 5 | 3,714,282, 12,052,696 | 52.3 s |
 
 Both configurations run two instances, one renewal, a two-tick lease, one retry after a decline and one crash. The replay guarantee is two ticks. The times are one run each in Docker Java 21 on a shared 32-core machine with a load average near 17.
 
@@ -79,8 +79,8 @@ Node runs other callbacks at every `await`, so database answers, provider answer
 | `AfterClaim` | `perform`'s held and expired-replay checks (engine.ts:222-228) and the fingerprint the decision keeps (transitions.ts:45-56) |
 | `Pin`, `PinReply` | `pinAttemptMethod` (engine.ts:195-208), its lost compare-and-set throwing (lines 229-231, 153-155), and the deadline recheck (lines 233-241) |
 | `Charge` | `charge` with `ChargeKey` (engine.ts:266-277, transitions.ts:74-79), the outcome and error mapping (engine.ts:243-263, transitions.ts:36-43) |
-| `CommitLoad`, `CommitWrite` | `commit`: reload, `Apply` with its fingerprint check, `Finalize`, the lease dropped when the outbox is empty, five writes, then the throw (engine.ts:297-327, 84-99; transitions.ts:131-235, 253-309); `processClaimed` then skips `release` when the record has an empty outbox and no lease of this instance (engine.ts:157-159) |
-| `Release`, `ReleaseWrite`, `ReleaseLoad` | `release` and `releasePatch` (engine.ts:338-371) |
+| `CommitLoad`, `CommitWrite` | `commit`: a first write from the record `perform` left, with no load, then a reload before each of five more writes, then the throw; `Apply` with its fingerprint check and `Finalize` before every write, and the lease dropped when the outbox is empty (engine.ts:303-333, 84-99; transitions.ts:132-236, 254-310); `processClaimed` then skips `release` when the record has an empty outbox and no lease of this instance (engine.ts:157-159) |
+| `Release`, `ReleaseWrite`, `ReleaseLoad` | `release` and `releasePatch` (engine.ts:344-377) |
 | `Crash` | a process that dies: whatever it held is gone and its lease stays (engine.ts:153-155 for the throws that end a process the same way) |
 | `Tick` | the clock (clock.ts:9-11) |
 | no action | `sweep` and the triggers only start `process` (engine.ts:132-145, triggers.ts); `Load` is enabled whenever the record is claimable |
@@ -97,7 +97,7 @@ The model also leaves out:
 - the other writers of the record: creation (implementation.ts:84-198), plan and method changes, and cancellation.
 - refusals other than a decline (`CustomerNotFoundError` and the rest, engine.ts:36-45), which commit as a decline does.
 - an outbox delivery that fails; the model always delivers it (engine.ts:317).
-- two `process` calls of one instance, which share an instance id: only `commit`, `processClaimed` and `releasePatch` read it (engine.ts:315, 157, 366), and the `release-clears-any-lease` scratch change below shows that dropping that check breaks no rule.
+- two `process` calls of one instance, which share an instance id: only `commit`, `processClaimed` and `releasePatch` read it (engine.ts:321, 157, 372), and the `release-clears-any-lease` scratch change below shows that dropping that check breaks no rule.
 - clock skew between instances, more than one subscription, and more than one renewal.
 
 Two scratch changes break no rule, as the docs say they should not ("A lease is not an idempotency guarantee", docs/2.renewal-clock.md:66-67). `release-clears-any-lease` (`releasePatch` drops whatever lease the record holds, engine.ts:341-344) exits 0 in both configurations. `claim-ignores-lease` (`claim` takes a record a live peer still leases, engine.ts:171) exits 0 in both configurations too. The revision compare-and-set and the pinned attempt keep each period to one charge. The lease only keeps two instances from doing the same work.
@@ -112,7 +112,7 @@ On a scratch copy of this folder (with `node_modules` reachable, for example a s
 | `drop-recheck`: no deadline recheck after the pin (engine.ts:233-241): `PinReply` always sends | default holds; replay guarantee `BROKEN OneChargePerPeriod`, 13 states | replay guarantee `BROKEN OneChargePerPeriod`, 15 states |
 | `claim-without-revision`: the claim write ignores `revision` (engine.ts:173, records.ts:113-119): `Claim` always writes and keeps its stale copy | `BROKEN OneChargePerPeriod: Initial -> Load -> Load -> Claim -> Pin -> PinReply -> Charge -> Claim -> Pin -> PinReply -> Charge` | same |
 | `pin-without-revision`: the pin write ignores `revision` (engine.ts:203): `Pin` always writes | `BROKEN OneChargePerPeriod`, 13 states | same |
-| `commit-ignores-fingerprint`: `Apply` skips its fingerprint check (transitions.ts:292): `CommitLoad` always applies | default holds; replay guarantee `BROKEN NoLostOutcome`, 23 states | replay guarantee `BROKEN TypeOK`, 23 states: a late error re-arms a renewed record, which charges a period past the model's bound |
+| `commit-ignores-fingerprint`: `Apply` skips its fingerprint check (transitions.ts:305): `CommitLoad` always applies | default holds; replay guarantee `BROKEN NoLostOutcome`, 25 states | same |
 | `reconcile-without-flag`: the reconcile outcome clears `nextActionAt` without setting `reconciliationRequired` (transitions.ts:216-219) | `BROKEN Progress: Initial -> Tick -> Load -> Claim -> Pin -> PinReply -> Charge -> CommitLoad -> CommitWrite` | `BROKEN Progress`, 8 states |
 | `no-margin`, no code change: the provider forgets a key at its first receipt plus `guaranteedReplayMs`, measured when the request arrives | default holds; replay guarantee `BROKEN OneChargePerPeriod: Initial -> Load -> Claim -> Tick -> Pin -> PinReply -> Charge -> Tick -> Load -> Claim -> Tick -> Charge` | same |
 

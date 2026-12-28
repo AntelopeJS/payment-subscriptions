@@ -217,7 +217,7 @@ Charge(w) ==
 
 (* ------------------------------ commit --------------------------------- *)
 
-(* Apply on a live record (transitions.ts:125-225): what each outcome    *)
+(* Apply on a live record (transitions.ts:132-236): what each outcome    *)
 (* writes, and whether it raises events.                                 *)
 LiveApply(r, c) ==
   CASE c.out = "succeeded" ->
@@ -235,7 +235,7 @@ LiveApply(r, c) ==
     [] c.out = "error" -> [r EXCEPT !.nextAt = now + Backoff]
     [] c.out = "reconcile" -> [r EXCEPT !.reconcile = TRUE, !.nextAt = Null]
 
-(* Apply on a canceled record (transitions.ts:243-283).                  *)
+(* Apply on a canceled record (transitions.ts:254-296).                  *)
 EndedApply(r, c) ==
   CASE c.out = "succeeded" ->
          [r EXCEPT !.pinned = FALSE, !.replayUntil = Null, !.reconcile = FALSE,
@@ -251,7 +251,7 @@ EndedApply(r, c) ==
 Finalized(r) == [r EXCEPT !.dueAt = IF r.outbox THEN now ELSE r.nextAt]
 
 (* The commit patch also drops the lease when no event waits in the       *)
-(* outbox and this worker owns it (engine.ts:313-319).                    *)
+(* outbox and this worker owns it (engine.ts:319-325).                    *)
 CommitPatch(w, r) ==
   LET f == Finalized(r) IN
   IF ~f.outbox /\ f.owner = w
@@ -263,23 +263,28 @@ CommitPatch(w, r) ==
 AfterAct(w, c, r) ==
   IF ~r.outbox /\ r.owner # w THEN Idle ELSE [c EXCEPT !.pc = "release", !.snap = r]
 
-(* commit reloads the record and applies the outcome only while its      *)
-(* fingerprint is the one the decision saw; otherwise it returns the      *)
-(* record unwritten (engine.ts:303-307, transitions.ts:304). The write is *)
-(* sent with the Now() of this step.                                      *)
+(* commit first takes the record this worker last wrote, the claimed or  *)
+(* pinned one, with no database read (engine.ts:309); after a lost write  *)
+(* it reloads the record (line 328). It applies the outcome only while    *)
+(* the fingerprint is the one the decision saw; otherwise it returns the  *)
+(* record unwritten (line 313, transitions.ts:305). The write is sent     *)
+(* with the Now() of this step.                                           *)
 CommitLoad(w) ==
-  LET c == wk[w] IN
+  LET c == wk[w]
+      base == IF c.tries = 0 THEN c.snap ELSE rec
+  IN
   /\ c.pc = "commitLoad"
-  /\ SetW(w, IF <<rec.period, rec.attempt>> # c.fp
-             THEN AfterAct(w, c, rec)
-             ELSE LET applied == IF rec.status = "canceled" THEN EndedApply(rec, c)
-                                 ELSE LiveApply(rec, c)
+  /\ SetW(w, IF <<base.period, base.attempt>> # c.fp
+             THEN AfterAct(w, c, base)
+             ELSE LET applied == IF base.status = "canceled" THEN EndedApply(base, c)
+                                 ELSE LiveApply(base, c)
                   IN [c EXCEPT !.pc = "commitWrite", !.snap = CommitPatch(w, applied),
-                               !.at = rec.rev])
+                               !.at = base.rev])
   /\ UNCHANGED <<now, rec, keys, keyOut, paid, recorded, crashes>>
 
-(* The commit write (engine.ts:320-322). A lost compare-and-set reloads  *)
-(* and tries again; the fifth loss throws (lines 304, 324-326).           *)
+(* The commit write (engine.ts:326-328). A lost compare-and-set reloads  *)
+(* and tries again; the fifth loss after a reload throws (lines 310,      *)
+(* 330-332).                                                              *)
 CommitWrite(w) ==
   LET c == wk[w] IN
   /\ c.pc = "commitWrite"
@@ -288,16 +293,16 @@ CommitWrite(w) ==
           /\ rec' = r
           /\ recorded' = IF c.out = "succeeded" THEN recorded \cup {c.key[1]} ELSE recorded
           /\ SetW(w, AfterAct(w, c, r))
-     ELSE /\ SetW(w, IF c.tries + 1 < 5 THEN [c EXCEPT !.pc = "commitLoad", !.tries = @ + 1]
+     ELSE /\ SetW(w, IF c.tries < 5 THEN [c EXCEPT !.pc = "commitLoad", !.tries = @ + 1]
                      ELSE Idle)
           /\ UNCHANGED <<rec, recorded>>
   /\ UNCHANGED <<now, keys, keyOut, paid, crashes>>
 
 (* ------------------------------ release -------------------------------- *)
 
-(* The outbox is delivered (engine.ts:339); the release patch empties it, *)
+(* The outbox is delivered (engine.ts:345); the release patch empties it, *)
 (* sets dueAt to the next action, and drops the lease when this worker    *)
-(* owns it (lines 353-371).                                               *)
+(* owns it (lines 359-377).                                               *)
 ReleasePatch(w, r) ==
   [r EXCEPT !.outbox = FALSE, !.dueAt = r.nextAt,
             !.owner = IF r.owner = w THEN NoWorker ELSE r.owner,
@@ -310,7 +315,7 @@ Release(w) ==
   /\ UNCHANGED <<now, rec, keys, keyOut, paid, recorded, crashes>>
 
 (* The release write: a lost compare-and-set reloads and tries again, up *)
-(* to five writes (engine.ts:342-350).                                    *)
+(* to five writes (engine.ts:348-356).                                    *)
 ReleaseWrite(w) ==
   LET c == wk[w] IN
   /\ c.pc = "releaseWrite"

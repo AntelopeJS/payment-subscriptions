@@ -54,6 +54,9 @@ modules: {
   `payment-subscriptions:<id>:<period>:<attempt>`. Two payments for one period
   with different attempts are deliberate retries, not duplicates.
 - **Late renewal without Redis** is expected up to `pollIntervalMs`.
+- **Renewals due together, with Redis**, are taken by one instance. When it stops
+  it puts back the tasks it has not run, and another instance takes them about a
+  second later. A killed instance puts nothing back: they wait for the sweep.
 - **The log line `renewal clock is polling|redis`** at start says which trigger
   is in use. A handler-registration failure logs a warning and falls back to
   polling.

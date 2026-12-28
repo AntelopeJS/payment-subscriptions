@@ -33,7 +33,7 @@ function startTrigger(): void {
 export async function start(): Promise<void> {
   const { engine, settings } = Runtime();
   trigger = await ChooseTrigger(engine, settings);
-  engine.onWrite((record) => trigger?.schedule(record));
+  engine.onWrite((record) => void trigger?.schedule(record));
   Events.ModulesStarted.register(startTrigger);
   Logging.Info(`payment-subscriptions: renewal clock is ${trigger.kind}`);
 }

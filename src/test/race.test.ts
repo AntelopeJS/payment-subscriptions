@@ -12,10 +12,13 @@ import { LoadRecord, MutateRecord } from "../records";
 import {
   MINUTE_MS,
   SUITE_TIMEOUT,
+  TOKENS,
   chargesMade,
+  eventTypes,
   key,
   newPayer,
   provider,
+  recordEvents,
   subscribe,
   useManualClock,
   withTriggerStopped,
@@ -134,6 +137,29 @@ describe("[fallback] several instances", function () {
 describe("[fallback] instances that fall behind", function () {
   this.timeout(SUITE_TIMEOUT);
   const clock = useManualClock(START);
+  const received = recordEvents();
+
+  it("reports a cancellation that lands while another instance reads a settling charge", async () => {
+    const created = await subscribe(await newPayer(TOKENS.settlesLater));
+
+    await withTriggerStopped(async () => {
+      clock.advance(Runtime().settings.settlementPollMs);
+      provider.delayNextRead(async () => {
+        await CancelSubscription(created.id, key(), "now");
+        await Runtime().engine.drain();
+      });
+      await secondInstance().process(created.id);
+
+      assert.equal(
+        provider.paymentStatus(defined(created.latestPayment)),
+        "pending",
+      );
+      assert.deepEqual(eventTypes(received, created.id), [
+        "subscription.created",
+        "subscription.canceled",
+      ]);
+    });
+  });
 
   it("ignores an outcome that arrives after another instance has moved the renewal on", async () => {
     const created = await subscribe(await newPayer());

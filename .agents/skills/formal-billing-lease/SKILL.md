@@ -26,8 +26,8 @@ Java 11 or later comes from `$JAVA`, else `java` on PATH, else the `eclipse-temu
 
 | Configuration | Last tick | States (default, replay guarantee) | Wall time |
 | --- | --- | --- | --- |
-| CI (`<config>.ci.cfg`) | 4 | 824,360, 2,116,691 | 14.3 s |
-| Full (`<config>.cfg`) | 5 | 3,714,282, 12,052,696 | 52.3 s |
+| CI (`<config>.ci.cfg`) | 4 | 556,137, 1,164,175 | 14.3 s |
+| Full (`<config>.cfg`) | 5 | 2,473,470, 6,308,928 | 52.3 s |
 
 Both configurations run two instances, one renewal, a two-tick lease, one retry after a decline and one crash. The replay guarantee is two ticks. The times are one run each in Docker Java 21 on a shared 32-core machine with a load average near 17.
 
@@ -57,7 +57,7 @@ Every rule holds in every configuration at the sync commit. `src/test/race.test.
 
 ## Read every result with /statechart
 
-Read each TLC result with the pstack `/statechart` skill. Work on a copy of `BillingLease.tla`, the map and the chart configs in a scratch folder outside the repo, since it writes its output next to its input. Use `BillingLease.map.mjs` as the view: one region for the subscription, one for the provider and one per worker. Both chart configs run one instance, since two instances pass the 500-state chart budget. `chart-renewal.cfg` (no replay guarantee; a success, a decline or a lost answer; one retry) reaches 471 states and draws 21 states and 22 arrows. `chart-replay.cfg` (a two-tick replay guarantee; a success or a lost answer) reaches 307 states and draws 17 states and 18 arrows. Every rule holds in both, `NoDeadlock` included. The view hides `Settled`, the step that changes nothing once nothing else can happen. When a change breaks a rule, run `/statechart` on `BillingLease.ci.cfg` or `ReplayWindow.ci.cfg`: above the budget it draws only the bug paths.
+Read each TLC result with the pstack `/statechart` skill. Work on a copy of `BillingLease.tla`, the map and the chart configs in a scratch folder outside the repo, since it writes its output next to its input. Use `BillingLease.map.mjs` as the view: one region for the subscription, one for the provider and one per worker. Both chart configs run one instance, since two instances pass the 500-state chart budget. `chart-renewal.cfg` (no replay guarantee; a success, a decline or a lost answer; one retry) reaches 415 states and draws 20 states and 21 arrows. `chart-replay.cfg` (a two-tick replay guarantee; a success or a lost answer) reaches 245 states and draws 14 states and 15 arrows. Every rule holds in both, `NoDeadlock` included. The view hides `Settled`, the step that changes nothing once nothing else can happen. When a change breaks a rule, run `/statechart` on `BillingLease.ci.cfg` or `ReplayWindow.ci.cfg`: above the budget it draws only the bug paths.
 
 ## Real bug or modeling error
 
@@ -113,7 +113,7 @@ On a scratch copy of this folder (with `node_modules` reachable, for example a s
 | `claim-without-revision`: the claim write ignores `revision` (engine.ts:173, records.ts:113-119): `Claim` always writes and keeps its stale copy | `BROKEN OneChargePerPeriod: Initial -> Load -> Load -> Claim -> Pin -> PinReply -> Charge -> Claim -> Pin -> PinReply -> Charge` | same |
 | `pin-without-revision`: the pin write ignores `revision` (engine.ts:203): `Pin` always writes | `BROKEN OneChargePerPeriod`, 13 states | same |
 | `commit-ignores-fingerprint`: `Apply` skips its fingerprint check (transitions.ts:305): `CommitLoad` always applies | default holds; replay guarantee `BROKEN NoLostOutcome`, 25 states | same |
-| `reconcile-without-flag`: the reconcile outcome clears `nextActionAt` without setting `reconciliationRequired` (transitions.ts:216-219) | `BROKEN Progress: Initial -> Tick -> Load -> Claim -> Pin -> PinReply -> Charge -> CommitLoad -> CommitWrite` | `BROKEN Progress`, 8 states |
+| `reconcile-without-flag`: the reconcile outcome clears `nextActionAt` without setting `reconciliationRequired` (transitions.ts:216-219) | `BROKEN Progress: Initial -> Load -> Claim -> Pin -> PinReply -> Charge -> CommitLoad -> CommitWrite` | same |
 | `no-margin`, no code change: the provider forgets a key at its first receipt plus `guaranteedReplayMs`, measured when the request arrives | default holds; replay guarantee `BROKEN OneChargePerPeriod: Initial -> Load -> Claim -> Tick -> Pin -> PinReply -> Charge -> Tick -> Load -> Claim -> Tick -> Charge` | same |
 
 Every scratch run in the table exited 1. With the edits dropped, both configurations exit 0.

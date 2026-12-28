@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { Schema } from "@antelopejs/interface-database";
+import {
+  type AtomicRecord,
+  Schema,
+  ValidateAtomicMutation,
+} from "@antelopejs/interface-database";
 import type { Amount } from "@antelopejs/interface-payment";
 import type {
   Subscription,
@@ -126,6 +130,56 @@ export async function InsertRecord(
   }
 }
 
+type RequestField = string | { [key: string]: RequestField };
+
+function isWritable(key: string, value: RequestField | null): boolean {
+  try {
+    ValidateAtomicMutation<AtomicRecord>(SCHEMA_ID, {
+      type: "update",
+      revisionField: "revision",
+      expectedRevision: "current",
+      nextRevision: "next",
+      patch: { metadata: { [key]: value } },
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Names the first of `fields` that no database can write in a conditional
+ * update, as the path to its key. A top-level `undefined` is writable, because
+ * the insert stores it as null.
+ */
+export function UnwritableKey(fields: RequestField): string | undefined {
+  const entries: [string, RequestField | undefined][] = Object.entries(fields);
+  for (const [key, value] of entries) {
+    if (isWritable(key, value ?? null)) continue;
+    const nested =
+      value !== undefined && isWritable(key, null)
+        ? UnwritableKey(value)
+        : undefined;
+    return [JSON.stringify(key), nested].filter(Boolean).join(" > ");
+  }
+  return undefined;
+}
+
+function withoutMetadata(event: StoredEvent): StoredEvent {
+  const { metadata: _, ...subscription } = event.subscription;
+  return { ...event, subscription };
+}
+
+function writable(record: SubscriptionRecord, patch: RecordPatch): RecordPatch {
+  if (!patch.outbox || !UnwritableKey(record.metadata ?? {})) return patch;
+  return { ...patch, outbox: patch.outbox.map(withoutMetadata) };
+}
+
+/**
+ * Writes `patch` when the record still has the revision that was read. The
+ * events of a record whose metadata no conditional update can write are stored
+ * without it, and `Deliver` takes it from the record.
+ */
 export async function MutateRecord(
   record: SubscriptionRecord,
   patch: RecordPatch,
@@ -137,18 +191,18 @@ export async function MutateRecord(
       revisionField: "revision",
       expectedRevision: record.revision,
       nextRevision,
-      patch,
+      patch: writable(record, patch),
     })
     .run();
   if (outcome !== "applied") return undefined;
   return { ...record, ...patch, revision: nextRevision };
 }
 
-export async function DueRecordIds(
+export async function DueRecords(
   now: number,
   limit: number,
-): Promise<string[]> {
-  const due = await table()
+): Promise<SubscriptionRecord[]> {
+  return table()
     .between("dueAt", EARLIEST_DUE, now + 1)
     .filter((record) =>
       record.key("dueAt").ne(NOT_DUE).and(record.key("dueAt").le(now)),
@@ -156,7 +210,6 @@ export async function DueRecordIds(
     .orderBy("dueAt", "asc")
     .slice(0, limit)
     .run();
-  return due.map((record) => record._id);
 }
 
 export async function CustomerRecords(

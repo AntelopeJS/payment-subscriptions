@@ -16,6 +16,19 @@ function creationOrder(now: number): number {
   return lastOrder;
 }
 
+/**
+ * Copies the metadata as the insert stores it, with an `undefined` value as
+ * null, because a later write takes it from this copy and refuses `undefined`.
+ */
+function storedMetadata(metadata: Record<string, string>) {
+  const stored = { ...metadata };
+  const entries: [string, string | undefined][] = Object.entries(stored);
+  for (const [key, value] of entries) {
+    if (value === undefined) Reflect.set(stored, key, null);
+  }
+  return stored;
+}
+
 function base(
   id: string,
   request: SubscriptionRequest,
@@ -34,7 +47,7 @@ function base(
     interval: request.interval,
     intervalCount: request.intervalCount ?? 1,
     description: request.description ?? null,
-    metadata: request.metadata ? { ...request.metadata } : null,
+    metadata: request.metadata ? storedMetadata(request.metadata) : null,
     status: "active",
     anchor: now,
     periodIndex: BEFORE_FIRST_PERIOD,

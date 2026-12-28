@@ -15,8 +15,10 @@ import { ChooseTrigger } from "../triggers";
 import {
   CLOCK_UNDER_TEST,
   DAY_MS,
+  MINUTE_MS,
   SUITE_TIMEOUT,
   chargesMade,
+  defined,
   newPayer,
   subscribe,
   useManualClock,
@@ -26,11 +28,13 @@ import {
 const TRIAL_MS = 1500;
 const WAIT_MS = 8_000;
 const POLL_MS = 50;
+const STOP_LEAD_MS = 200;
 const REDIS_TASKS = "SchedulerUtil.Tasks";
 const TASK_PREFIX = "payment-subscriptions:";
 const SCHEDULING_SLACK_MS = 50;
 const START = Date.UTC(2027, 8, 1, 6);
 const MONTH_LATER = Date.UTC(2027, 9, 1, 6);
+const TWO_MONTHS_LATER = Date.UTC(2027, 10, 1, 6);
 
 async function waitFor<T>(
   read: () => Promise<T>,
@@ -43,6 +47,13 @@ async function waitFor<T>(
     value = await read();
   }
   return value;
+}
+
+async function taskScore(id: string): Promise<number | undefined> {
+  const score = await (
+    await GetClient()
+  ).zscore(REDIS_TASKS, `${TASK_PREFIX}${id}`);
+  return score === null ? undefined : Number(score);
 }
 
 function isRenewed(subscription: Subscription): boolean {
@@ -109,13 +120,6 @@ describe("[fallback] the Redis trigger through public routing", function () {
   before(function () {
     if (CLOCK_UNDER_TEST !== "redis") this.skip();
   });
-
-  async function taskScore(id: string): Promise<number | undefined> {
-    const score = await (
-      await GetClient()
-    ).zscore(REDIS_TASKS, `${TASK_PREFIX}${id}`);
-    return score === null ? undefined : Number(score);
-  }
 
   it("leaves the database sweep an hour away, so Redis is what fires", () => {
     assert.ok(Runtime().settings.sweepIntervalMs >= 60 * 60 * 1000);
@@ -191,6 +195,38 @@ describe("[fallback] the Redis trigger while the module is stopped", function ()
         "a stopped module renews nothing",
       );
       assert.equal(chargesMade(created.id).length, 1);
+    });
+  });
+
+  it("schedules the next renewal of a charge that ends while the module stops", async () => {
+    const created = await subscribe(await newPayer());
+    clock.advanceTo(MONTH_LATER);
+    const { engine } = Runtime();
+    const perform = engine.perform.bind(engine);
+    const charged = new Promise<void>((resolve) => {
+      mock.method(
+        engine,
+        "perform",
+        async (...args: Parameters<typeof perform>) => {
+          const outcome = await perform(...args);
+          resolve();
+          await delay(STOP_LEAD_MS);
+          return outcome;
+        },
+      );
+    });
+    engine.processInBackground(created.id);
+    await charged;
+    mock.restoreAll();
+
+    await withTriggerStopped(async () => {
+      const score = defined(await taskScore(created.id));
+      const nextRenewal = Date.now() + TWO_MONTHS_LATER - MONTH_LATER;
+      assert.equal(chargesMade(created.id).length, 2);
+      assert.ok(
+        Math.abs(score - nextRenewal) < MINUTE_MS,
+        `task due at ${score}, next renewal at ${nextRenewal}`,
+      );
     });
   });
 });

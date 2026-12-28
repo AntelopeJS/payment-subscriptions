@@ -60,6 +60,9 @@ modules: {
 - **The clock runs once every required module has started**, so an event left
   from a crash reaches the handlers they register in `construct()` or `start()`.
   An optional module starts later and can miss it.
+- **On shutdown** the module finishes and records the renewals in progress and
+  starts no others; the rest wait for the next start or another instance. The
+  core exits after 10 seconds, so a charge longer than that is still cut off.
 - **An uncertain charge** retries with the pinned method and same key only
   strictly before persisted `attemptReplayUntil`. Verify retention for every
   account before setting `guaranteedReplayMs`; never assume Stripe's duration.

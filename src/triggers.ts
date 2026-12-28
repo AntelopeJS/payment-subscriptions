@@ -54,7 +54,7 @@ class Sweeper {
 
   private async sweepLogged(): Promise<void> {
     try {
-      await this.engine.sweep();
+      await this.engine.sweep(() => this.timer === undefined);
     } catch (error) {
       Logging.Error("payment-subscriptions: sweep failed", error);
     }
@@ -120,7 +120,8 @@ function RedisTrigger(
           ? scheduler.removeTask(HANDLER_NAME, record._id)
           : scheduler.addTask(
               HANDLER_NAME,
-              Date.now() + RealDelayUntil(record.dueAt),
+              Date.now() +
+                RealDelayUntil(Math.max(record.dueAt, record.leaseUntil)),
               record._id,
             );
       void reporting("scheduling", task);

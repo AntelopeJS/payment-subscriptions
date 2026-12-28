@@ -202,6 +202,28 @@ describe("[fallback] a database that cannot be read", function () {
       }
     });
   });
+
+  it("does not fail a cancellation that was already written", async () => {
+    const created = await subscribe(await newPayer());
+
+    await withTriggerStopped(async () => {
+      const outage = mock.method(Schema.prototype, "instance");
+      Runtime().engine.onWrite(() =>
+        outage.mock.mockImplementation(() => {
+          throw new Error("the database is down");
+        }),
+      );
+      try {
+        const canceled = await CancelSubscription(created.id, key(), "now");
+        assert.equal(canceled.status, "canceled");
+      } finally {
+        outage.mock.restore();
+        await quiesce();
+      }
+    });
+
+    assert.equal((await GetSubscription(created.id)).status, "canceled");
+  });
 });
 
 describe("[fallback] several payment accounts", function () {

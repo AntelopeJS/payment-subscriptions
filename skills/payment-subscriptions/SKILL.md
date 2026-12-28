@@ -60,6 +60,9 @@ modules: {
 - **The clock runs once every required module has started**, so an event left
   from a crash reaches the handlers they register in `construct()` or `start()`.
   An optional module starts later and can miss it.
+- **On shutdown** the module finishes and records the renewals in progress and
+  starts no others; the rest wait for the next start or another instance. The
+  core exits after 10 seconds, so a charge longer than that is still cut off.
 - **An uncertain charge** retries with the pinned method and same key only
   strictly before persisted `attemptReplayUntil`. Verify retention for every
   account before setting `guaranteedReplayMs`; never assume Stripe's duration.
@@ -68,6 +71,9 @@ modules: {
   Method updates and cancellation do not restart held charges. Before repairing
   state, follow [operational recovery](../../docs/3.failed-renewals.md#reconciliation-and-operational-recovery).
 - **Payment charges carry `metadata.antelopeSubscription`.**
+- **Metadata keys** must be non-empty, contain no `.` and not start with `$`:
+  the database interface refuses such field names. `CreateSubscription` rejects
+  them by name with `InvalidSubscriptionRequestError`, before any charge.
 
 ## Not in this module
 

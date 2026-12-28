@@ -35,7 +35,7 @@ export const DAY_MS = 24 * HOUR_MS;
 export const SUITE_TIMEOUT = 30_000;
 const SETTLE_TIMEOUT = 10_000;
 const SETTLE_POLL = 25;
-const DELIVERY_LAG_MS = 4 * SETTLE_POLL;
+const DELIVERY_LAG_MS = 2 * SETTLE_POLL;
 const PERIOD_VALUE = 1900;
 
 export const CLOCK_UNDER_TEST =

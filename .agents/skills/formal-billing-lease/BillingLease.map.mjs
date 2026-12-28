@@ -60,6 +60,7 @@ export function state(v) {
 
 const STEPS = new Map([
   ["Load", "a sweep reads the due record"],
+  ["Hold", "the sweep reaches the record it read"],
   ["Claim", "the claim write lands"],
   ["Pin", "the attempt is pinned"],
   ["PinReply", "the worker sends the charge"],

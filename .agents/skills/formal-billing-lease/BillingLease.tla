@@ -63,7 +63,7 @@ Outs == {"none", "succeeded", "failed", "error", "reconcile"}
 PCs == {"idle", "claim", "pin", "pinReply", "charge", "commitLoad",
         "commitWrite", "release", "releaseWrite", "releaseLoad"}
 
-Claimable(r) ==                                                \* engine.ts:169-171
+Claimable(r) ==                                                \* engine.ts:184-186
   /\ r.dueAt # Null /\ r.dueAt <= now
   /\ r.owner = NoWorker \/ r.leaseUntil <= now
 
@@ -99,20 +99,34 @@ SetW(w, f) == wk' = [wk EXCEPT ![w] = f]
 
 (* ------------------------------ claim ---------------------------------- *)
 
-(* claim reads Now() and the record (engine.ts:167-168). A record it      *)
-(* cannot claim ends the process at once, which changes nothing, so the   *)
-(* step is enabled only for a record it can claim (lines 169-171).        *)
+(* The worker reads the record, by its id (engine.ts:163) or in the       *)
+(* sweep's query for due records (line 138), and claim reads Now() (line  *)
+(* 181). A record it cannot claim ends the process at once, which changes *)
+(* nothing, so the step is enabled only for a record it can claim (lines  *)
+(* 182-184).                                                              *)
 Load(w) ==
   /\ wk[w].pc = "idle"
   /\ Claimable(rec)
   /\ SetW(w, [Idle EXCEPT !.pc = "claim", !.snap = rec, !.at = now])
   /\ UNCHANGED <<now, rec, keys, keyOut, paid, recorded, crashes>>
 
+(* A sweep holds its copy while it processes the records before it        *)
+(* (engine.ts:139-141), so claim can read Now() any time after the read.  *)
+(* The checks still pass: time only moves past dueAt and leaseUntil. A    *)
+(* copy that becomes claimable only while held, because its lease ran     *)
+(* out, is a Load at that later tick: the claim write succeeds only when  *)
+(* the record has not changed since.                                      *)
+Hold(w) ==
+  /\ wk[w].pc = "claim"
+  /\ wk[w].at < now
+  /\ SetW(w, [wk[w] EXCEPT !.at = now])
+  /\ UNCHANGED <<now, rec, keys, keyOut, paid, recorded, crashes>>
+
 (* After the claim, act runs on synchronously: a record not yet due for  *)
-(* an action goes to release (engine.ts:183-185); otherwise Decide and    *)
+(* an action goes to release (engine.ts:198-200); otherwise Decide and    *)
 (* perform: a flagged record, or a resumed attempt past its replay        *)
-(* deadline, is reconciled (lines 222-228); a fresh attempt pins the      *)
-(* method first (line 229, 195-208); a resumed one charges at once.       *)
+(* deadline, is reconciled (lines 244-250); a fresh attempt pins the      *)
+(* method first (line 251, 210-223); a resumed one charges at once.       *)
 AfterClaim(w, r) ==
   LET key == NextKey(r)
       fp == <<r.period, r.attempt>>
@@ -126,7 +140,8 @@ AfterClaim(w, r) ==
                        !.key = key, !.fp = fp, !.sent = now]
 
 (* The claim write: a compare-and-set that takes the lease and moves     *)
-(* dueAt to its end (engine.ts:172-177).                                  *)
+(* dueAt to its end (engine.ts:187-192). A sweep whose write loses reads  *)
+(* the record again and claims once more (line 163): that is Load again.  *)
 Claim(w) ==
   LET c == wk[w] IN
   /\ c.pc = "claim"
@@ -142,9 +157,9 @@ Claim(w) ==
 (* ------------------------------ charge --------------------------------- *)
 
 (* pinAttemptMethod writes the method and the replay deadline Now() +    *)
-(* guaranteedReplayMs (engine.ts:202-207). A lost compare-and-set throws  *)
-(* (lines 230-231): process() logs it and ends without a release          *)
-(* (lines 153-155), so the lease stays until it expires.                  *)
+(* guaranteedReplayMs (engine.ts:217-222). A lost compare-and-set throws  *)
+(* (lines 252-253): process() logs it and ends without a release          *)
+(* (lines 167-169), so the lease stays until it expires.                  *)
 Pin(w) ==
   LET c == wk[w] IN
   /\ c.pc = "pin"
@@ -157,7 +172,7 @@ Pin(w) ==
   /\ UNCHANGED <<now, keys, keyOut, paid, recorded, crashes>>
 
 (* The pin's answer: with a replay guarantee, the deadline is checked     *)
-(* again before the charge is sent (engine.ts:233-241).                   *)
+(* again before the charge is sent (engine.ts:255-263).                   *)
 PinReply(w) ==
   LET c == wk[w] IN
   /\ c.pc = "pinReply"
@@ -180,12 +195,12 @@ Remember(k, o) ==
   /\ keyOut' = [x \in DOMAIN keyOut \cup {k} |-> IF x = k THEN o ELSE keyOut[x]]
 
 (* An error that is not a refusal: reconcile once the replay deadline of  *)
-(* the record the worker charged has passed, else retry (engine.ts:249-263). *)
+(* the record the worker charged has passed, else retry (engine.ts:268-282). *)
 ErrorOut(c) ==
   IF c.snap.replayUntil = Null \/ now >= c.snap.replayUntil THEN "reconcile" ELSE "error"
 
 (* The provider gets the charge with key payment-subscriptions:<id>:     *)
-(* <period>:<attempt> (engine.ts:266-277), sent at `sent`. A key it still *)
+(* <period>:<attempt> (engine.ts:285-297), sent at `sent`. A key it still *)
 (* keeps answers the first charge again. Otherwise the charge succeeds,   *)
 (* is declined, succeeds but its answer is lost on the way back, or never *)
 (* reaches the provider.                                                  *)
@@ -247,12 +262,12 @@ EndedApply(r, c) ==
     [] c.out = "reconcile" -> [r EXCEPT !.reconcile = TRUE, !.nextAt = Null]
 
 (* Finalize: dueAt is now while events wait in the outbox, else the next *)
-(* action (engine.ts:80-95).                                              *)
+(* action (engine.ts:84-99).                                              *)
 Finalized(r) == [r EXCEPT !.dueAt = IF r.outbox THEN now ELSE r.nextAt]
 
 (* commit reloads the record and applies the outcome only while its      *)
 (* fingerprint is the one the decision saw; otherwise it returns the      *)
-(* record unwritten (engine.ts:290-294, transitions.ts:292). The write is *)
+(* record unwritten (engine.ts:310-314, transitions.ts:304). The write is *)
 (* sent with the Now() of this step.                                      *)
 CommitLoad(w) ==
   LET c == wk[w] IN
@@ -265,8 +280,8 @@ CommitLoad(w) ==
                                !.at = rec.rev])
   /\ UNCHANGED <<now, rec, keys, keyOut, paid, recorded, crashes>>
 
-(* The commit write (engine.ts:295-300). A lost compare-and-set reloads  *)
-(* and tries again; the fifth loss throws (lines 291, 302-304).           *)
+(* The commit write (engine.ts:315-320). A lost compare-and-set reloads  *)
+(* and tries again; the fifth loss throws (lines 311, 322-324).           *)
 CommitWrite(w) ==
   LET c == wk[w] IN
   /\ c.pc = "commitWrite"
@@ -282,9 +297,9 @@ CommitWrite(w) ==
 
 (* ------------------------------ release -------------------------------- *)
 
-(* The outbox is delivered (engine.ts:317); the release patch empties it, *)
+(* The outbox is delivered (engine.ts:337); the release patch empties it, *)
 (* sets dueAt to the next action, and drops the lease when this worker    *)
-(* owns it (lines 329-346).                                               *)
+(* owns it (lines 351-369).                                               *)
 ReleasePatch(w, r) ==
   [r EXCEPT !.outbox = FALSE, !.dueAt = r.nextAt,
             !.owner = IF r.owner = w THEN NoWorker ELSE r.owner,
@@ -297,7 +312,7 @@ Release(w) ==
   /\ UNCHANGED <<now, rec, keys, keyOut, paid, recorded, crashes>>
 
 (* The release write: a lost compare-and-set reloads and tries again, up *)
-(* to five writes (engine.ts:319-326).                                    *)
+(* to five writes (engine.ts:340-348).                                    *)
 ReleaseWrite(w) ==
   LET c == wk[w] IN
   /\ c.pc = "releaseWrite"
@@ -333,7 +348,7 @@ Tick ==
 
 Busy ==
   \/ \E w \in Workers :
-       \/ Load(w) \/ Claim(w) \/ Pin(w) \/ PinReply(w) \/ Charge(w)
+       \/ Load(w) \/ Hold(w) \/ Claim(w) \/ Pin(w) \/ PinReply(w) \/ Charge(w)
        \/ CommitLoad(w) \/ CommitWrite(w)
        \/ Release(w) \/ ReleaseWrite(w) \/ ReleaseLoad(w)
        \/ Crash(w)
@@ -357,9 +372,9 @@ OneChargePerPeriod == \A p \in 1..Periods : paid[p] <= 1
 (* A period the provider charged and no commit recorded stays            *)
 (* recoverable: the record is flagged for reconciliation, or it still     *)
 (* holds the pinned attempt for that period, and either its replay        *)
-(* deadline has passed, so the next claim flags it (engine.ts:223-228),   *)
+(* deadline has passed, so the next claim flags it (engine.ts:245-250),   *)
 (* or the provider answers its key with that success, so the next claim   *)
-(* replays it before the deadline (engine.ts:303).                        *)
+(* replays it before the deadline (engine.ts:323).                        *)
 NoLostOutcome ==
   \A p \in 1..Periods :
     paid[p] > 0 /\ p \notin recorded =>

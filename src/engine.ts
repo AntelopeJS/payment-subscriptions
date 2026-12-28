@@ -154,6 +154,8 @@ export class Engine {
       const claimed = await this.claim(id);
       if (!claimed) return;
       const acted = await this.act(claimed);
+      if (acted.outbox.length === 0 && acted.leaseOwner !== this.instanceId)
+        return;
       await this.release(acted);
     } catch (error) {
       Logging.Error(`payment-subscriptions: processing ${id} failed`, error);
@@ -289,7 +291,8 @@ export class Engine {
   /**
    * Applies the outcome to the stored record and persists it. The record is
    * reloaded first, because dispatch can persist an attempt before the outcome
-   * is ready to commit.
+   * is ready to commit. When no event waits for delivery, not even one that
+   * another writer left, the same write drops the lease of this instance.
    */
   async commit(
     record: SubscriptionRecord,
@@ -302,10 +305,19 @@ export class Engine {
       const now = Now();
       const transition = Apply(current, decided, outcome, now, this.settings);
       if (!transition) return current;
-      const written = await this.write(
+      const patch = Finalize(
         current,
-        Finalize(current, Combine(current, transition, extra, now), now),
+        Combine(current, transition, extra, now),
+        now,
       );
+      if (
+        patch.outbox?.length === 0 &&
+        current.leaseOwner === this.instanceId
+      ) {
+        patch.leaseOwner = null;
+        patch.leaseUntil = NO_LEASE;
+      }
+      const written = await this.write(current, patch);
       if (written) return written;
       current = await LoadRecord(record._id);
     }

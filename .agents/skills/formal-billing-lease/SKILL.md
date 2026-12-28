@@ -79,8 +79,8 @@ Node runs other callbacks at every `await`, so database answers, provider answer
 | `AfterClaim` | `perform`'s held and expired-replay checks (engine.ts:222-228) and the fingerprint the decision keeps (transitions.ts:45-56) |
 | `Pin`, `PinReply` | `pinAttemptMethod` (engine.ts:195-208), its lost compare-and-set throwing (lines 229-231, 153-155), and the deadline recheck (lines 233-241) |
 | `Charge` | `charge` with `ChargeKey` (engine.ts:266-277, transitions.ts:74-79), the outcome and error mapping (engine.ts:243-263, transitions.ts:36-43) |
-| `CommitLoad`, `CommitWrite` | `commit`: reload, `Apply` with its fingerprint check, `Finalize`, five writes, then the throw (engine.ts:284-305, 80-95; transitions.ts:125-225, 243-297) |
-| `Release`, `ReleaseWrite`, `ReleaseLoad` | `release` and `releasePatch` (engine.ts:316-346) |
+| `CommitLoad`, `CommitWrite` | `commit`: reload, `Apply` with its fingerprint check, `Finalize`, the lease dropped when the outbox is empty, five writes, then the throw (engine.ts:297-327, 84-99; transitions.ts:131-235, 253-309); `processClaimed` then skips `release` when the record has an empty outbox and no lease of this instance (engine.ts:157-159) |
+| `Release`, `ReleaseWrite`, `ReleaseLoad` | `release` and `releasePatch` (engine.ts:338-371) |
 | `Crash` | a process that dies: whatever it held is gone and its lease stays (engine.ts:153-155 for the throws that end a process the same way) |
 | `Tick` | the clock (clock.ts:9-11) |
 | no action | `sweep` and the triggers only start `process` (engine.ts:132-145, triggers.ts); `Load` is enabled whenever the record is claimable |
@@ -97,7 +97,7 @@ The model also leaves out:
 - the other writers of the record: creation (implementation.ts:84-198), plan and method changes, and cancellation.
 - refusals other than a decline (`CustomerNotFoundError` and the rest, engine.ts:36-45), which commit as a decline does.
 - an outbox delivery that fails; the model always delivers it (engine.ts:317).
-- two `process` calls of one instance, which share an instance id: only `releasePatch` reads it (engine.ts:341), and the `release-clears-any-lease` scratch change below shows that dropping that check breaks no rule.
+- two `process` calls of one instance, which share an instance id: only `commit`, `processClaimed` and `releasePatch` read it (engine.ts:315, 157, 366), and the `release-clears-any-lease` scratch change below shows that dropping that check breaks no rule.
 - clock skew between instances, more than one subscription, and more than one renewal.
 
 Two scratch changes break no rule, as the docs say they should not ("A lease is not an idempotency guarantee", docs/2.renewal-clock.md:66-67). `release-clears-any-lease` (`releasePatch` drops whatever lease the record holds, engine.ts:341-344) exits 0 in both configurations. `claim-ignores-lease` (`claim` takes a record a live peer still leases, engine.ts:171) exits 0 in both configurations too. The revision compare-and-set and the pinned attempt keep each period to one charge. The lease only keeps two instances from doing the same work.

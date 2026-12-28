@@ -1,5 +1,42 @@
 # Changelog
 
+## v0.2.0
+
+[compare changes](https://github.com/AntelopeJS/payment-subscriptions/compare/v0.1.1...v0.2.0)
+
+### 🔥 Performance
+
+- **engine:** Release the schedule without rereading the subscription ([#109](https://github.com/AntelopeJS/payment-subscriptions/pull/109))
+- **engine:** Commit a charge from the record it pinned ([#110](https://github.com/AntelopeJS/payment-subscriptions/pull/110))
+- **engine:** Clear the lease with the outcome when nothing is left to deliver ([#111](https://github.com/AntelopeJS/payment-subscriptions/pull/111))
+- **engine:** Claim due subscriptions from the sweep's own read ([#112](https://github.com/AntelopeJS/payment-subscriptions/pull/112))
+- **subscriptions:** Refuse a declined signup without asking the provider twice ([#113](https://github.com/AntelopeJS/payment-subscriptions/pull/113))
+- **triggers:** Schedule a leased subscription at the end of its lease ([#114](https://github.com/AntelopeJS/payment-subscriptions/pull/114))
+
+### 🩹 Fixes
+
+- Report outages, deliver events after a crash, and cap the sweep timer ([#107](https://github.com/AntelopeJS/payment-subscriptions/pull/107))
+- End, charge and create subscriptions as their contract says ([#108](https://github.com/AntelopeJS/payment-subscriptions/pull/108))
+- **subscriptions:** Refuse a subscription that cannot be stored before any charge ([#116](https://github.com/AntelopeJS/payment-subscriptions/pull/116))
+- **triggers:** Stop the sweep after the charge in progress on shutdown ([#115](https://github.com/AntelopeJS/payment-subscriptions/pull/115))
+- **triggers:** Schedule the renewals written while the module stops ([#118](https://github.com/AntelopeJS/payment-subscriptions/pull/118))
+- **triggers:** Hand back the due tasks a stopping instance has not run ([#119](https://github.com/AntelopeJS/payment-subscriptions/pull/119))
+- **deps:** Move to interface-database 0.5 and interface-payment 0.3 ([#120](https://github.com/AntelopeJS/payment-subscriptions/pull/120))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#104](https://github.com/AntelopeJS/payment-subscriptions/pull/104))
+- **deps:** Update antelopejs packages ([#105](https://github.com/AntelopeJS/payment-subscriptions/pull/105))
+- **deps:** Update antelopejs packages ([#106](https://github.com/AntelopeJS/payment-subscriptions/pull/106))
+
+### ✅ Tests
+
+- Purge the tests that prove nothing and isolate the rest ([#117](https://github.com/AntelopeJS/payment-subscriptions/pull/117))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.1.1
 
 [compare changes](https://github.com/AntelopeJS/payment-subscriptions/compare/v0.1.0...v0.1.1)

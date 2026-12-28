@@ -50,7 +50,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/payment-subscriptions",
-        version: "~0.1.0",
+        version: "~0.2.0",
       },
     },
     stripe: {
@@ -66,7 +66,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/mongodb",
-        version: "~1.10.0",
+        version: "~1.11.0",
       },
       config: { url: "REPLACE_VIA_ENV", database: "billing" },
     },

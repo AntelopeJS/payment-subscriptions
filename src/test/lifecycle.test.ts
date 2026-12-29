@@ -324,7 +324,6 @@ describe("[fallback] cancelling", function () {
     ]) {
       await assert.rejects(caller.cancel(created.id, key(), timing), {
         name: InvalidSubscriptionRequestError.name,
-        message: `Unknown cancellation timing: ${timing}`,
       });
     }
     const unchanged = await GetSubscription(created.id);

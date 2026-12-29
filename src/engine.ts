@@ -76,7 +76,6 @@ export type WriteListener = (record: SubscriptionRecord) => void;
 export interface EngineStats {
   claimed: number;
   claimsLost: number;
-  charges: number;
 }
 
 function providerOf(record: SubscriptionRecord): string | undefined {
@@ -118,7 +117,7 @@ function Combine(
 
 export class Engine {
   readonly instanceId = randomUUID();
-  readonly stats: EngineStats = { claimed: 0, claimsLost: 0, charges: 0 };
+  readonly stats: EngineStats = { claimed: 0, claimsLost: 0 };
   private listener: WriteListener = () => undefined;
   private readonly inFlight = new Set<Promise<void>>();
 
@@ -293,7 +292,6 @@ export class Engine {
   }
 
   private charge(record: SubscriptionRecord, decided: Decision) {
-    this.stats.charges += 1;
     return this.schedule.charge({
       subscription: {
         ...ToSubscription(record),

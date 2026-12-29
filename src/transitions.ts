@@ -224,11 +224,13 @@ const end: Rule = (record, _decided, _outcome, now) => {
   });
 };
 
+const reconcile = (): Transition => ({
+  patch: { reconciliationRequired: true, nextActionAt: null },
+  events: [],
+});
+
 const RULES: Record<OutcomeKind, Rule> = {
-  reconcile: () => ({
-    patch: { reconciliationRequired: true, nextActionAt: null },
-    events: [],
-  }),
+  reconcile,
   succeeded,
   failed,
   pending,
@@ -253,10 +255,7 @@ const SETTLED_ON_ENDED: RecordPatch = {
 };
 
 const ENDED_RULES: Record<OutcomeKind, EndedRule> = {
-  reconcile: () => ({
-    patch: { reconciliationRequired: true, nextActionAt: null },
-    events: [],
-  }),
+  reconcile,
   succeeded: (record, outcome, now) =>
     withEvents(
       record,

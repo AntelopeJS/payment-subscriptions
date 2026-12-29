@@ -1,3 +1,4 @@
+import { Logging } from "@antelopejs/interface-core/logging";
 import type {
   SubscriptionEvent,
   SubscriptionEventHandler,
@@ -8,6 +9,7 @@ import { ToSubscription } from "./view";
 import type { StoredEvent, SubscriptionRecord } from "./records";
 
 const handlers = new Map<string, SubscriptionEventHandler>();
+const reportedFailures = new Set<string>();
 
 export function RegisterHandler(
   id: string,
@@ -58,7 +60,19 @@ async function deliverOne(
       handler(structuredClone(delivered)),
     ),
   );
-  return outcomes.every((outcome) => outcome.status === "fulfilled");
+  const failure = outcomes.find((outcome) => outcome.status === "rejected");
+  if (!failure) {
+    reportedFailures.delete(event.id);
+    return true;
+  }
+  if (!reportedFailures.has(event.id)) {
+    reportedFailures.add(event.id);
+    Logging.Error(
+      `payment-subscriptions: a handler failed on ${event.type} of ${event.subscription.id}, the event is delivered again until every handler accepts it`,
+      failure.reason,
+    );
+  }
+  return false;
 }
 
 export async function Deliver({

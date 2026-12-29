@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mock } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { Logging } from "@antelopejs/interface-core/logging";
 import { Events } from "@antelopejs/interface-core/modules";
 import { Schema } from "@antelopejs/interface-database";
 import { DeleteCustomer } from "@antelopejs/interface-payment";
@@ -368,6 +369,86 @@ describe("[fallback] delivering events", function () {
     } finally {
       releaseHandler();
       SubscriptionEvents.unregister("slow");
+    }
+  });
+});
+
+describe("[fallback] a handler that keeps failing", function () {
+  this.timeout(SUITE_TIMEOUT);
+  const clock = useManualClock(START);
+
+  it("logs a handler that keeps failing once, not at every retry", async () => {
+    const { errorBackoffMs } = Runtime().settings;
+    let attempts = 0;
+    SubscriptionEvents.register("broken", () => {
+      attempts += 1;
+      throw new Error("handler always fails");
+    });
+    const logged = mock.method(Logging, "Error", () => undefined);
+    try {
+      const created = await subscribe(await newPayer());
+      await quiesce();
+      clock.advance(errorBackoffMs);
+      await quiesce();
+      assert.equal(attempts, 2);
+      assert.equal(logged.mock.callCount(), 1);
+      assert.match(
+        String(logged.mock.calls[0].arguments[0]),
+        new RegExp(`subscription\\.created.*${created.id}`),
+      );
+    } finally {
+      logged.mock.restore();
+      SubscriptionEvents.unregister("broken");
+    }
+  });
+
+  it("retries a handler that keeps failing ever more slowly, within an hour", async () => {
+    const { errorBackoffMs } = Runtime().settings;
+    let attempts = 0;
+    SubscriptionEvents.register("broken", () => {
+      attempts += 1;
+      throw new Error("handler always fails");
+    });
+    const logged = mock.method(Logging, "Error", () => undefined);
+    try {
+      await subscribe(await newPayer());
+      await quiesce();
+      for (let waited = 0; waited < DAY_MS; waited += errorBackoffMs) {
+        clock.advance(errorBackoffMs);
+        await quiesce();
+      }
+      assert.ok(attempts <= 30, `${attempts} attempts in one day`);
+      const before = attempts;
+      clock.advance(HOUR_MS);
+      await quiesce();
+      assert.ok(attempts > before, "retried within an hour");
+    } finally {
+      logged.mock.restore();
+      SubscriptionEvents.unregister("broken");
+    }
+  });
+
+  it("renews on time while a handler keeps failing", async () => {
+    const { errorBackoffMs } = Runtime().settings;
+    SubscriptionEvents.register("broken", () => {
+      throw new Error("handler always fails");
+    });
+    const logged = mock.method(Logging, "Error", () => undefined);
+    try {
+      const created = await subscribe(await newPayer(), {
+        trialEnd: START + DAY_MS,
+      });
+      for (const at of [DAY_MS / 2, DAY_MS - MINUTE_MS]) {
+        clock.advanceTo(START + at);
+        await quiesce();
+      }
+      clock.advanceTo(START + DAY_MS - MINUTE_MS + errorBackoffMs);
+      await quiesce();
+      const renewed = await GetSubscription(created.id);
+      assert.equal(renewed.currentPeriodStart, START + DAY_MS);
+    } finally {
+      logged.mock.restore();
+      SubscriptionEvents.unregister("broken");
     }
   });
 });

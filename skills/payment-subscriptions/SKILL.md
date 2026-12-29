@@ -53,6 +53,9 @@ modules: {
   charge; the charge's idempotency key is
   `payment-subscriptions:<id>:<period>:<attempt>`. Two payments for one period
   with different attempts are deliberate retries, not duplicates.
+- **A handler that keeps failing** is logged once per event and instance. The
+  event is delivered again after `errorBackoffMs`, then ever later, up to one
+  hour; a renewal that falls due waits `errorBackoffMs` at most.
 - **Late renewal without Redis** is expected up to `pollIntervalMs`.
 - **Renewals due together, with Redis**, are taken by one instance. When it stops
   it puts back the tasks it has not run, and another instance takes them about a

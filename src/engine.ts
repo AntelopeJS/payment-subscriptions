@@ -22,6 +22,7 @@ import {
   LoadRecord,
   MutateRecord,
   type RecordPatch,
+  type StoredEvent,
   type SubscriptionRecord,
 } from "./records";
 import {
@@ -68,6 +69,7 @@ function isFreshAttempt(record: SubscriptionRecord): boolean {
   );
 }
 const NO_LEASE = 0;
+const MAX_REDELIVERY_MS = 60 * 60 * 1000;
 
 export type WriteListener = (record: SubscriptionRecord) => void;
 
@@ -380,13 +382,35 @@ export class Engine {
       dueAt:
         outbox.length === 0
           ? record.nextActionAt
-          : Now() + (failed ? this.settings.errorBackoffMs : 0),
+          : failed
+            ? this.redeliveryAt(outbox[0], record.nextActionAt)
+            : Now(),
     };
     if (record.leaseOwner === this.instanceId) {
       patch.leaseOwner = null;
       patch.leaseUntil = NO_LEASE;
     }
     return patch;
+  }
+
+  /**
+   * The delay grows with the age of the refused event, from `errorBackoffMs` up
+   * to `MAX_REDELIVERY_MS`. A renewal that is due waits `errorBackoffMs` at
+   * most.
+   */
+  private redeliveryAt(
+    refused: StoredEvent,
+    nextActionAt: number | null,
+  ): number {
+    const now = Now();
+    const soonest = now + this.settings.errorBackoffMs;
+    const slowed = Math.max(
+      soonest,
+      now + Math.min(now - refused.createdAt, MAX_REDELIVERY_MS),
+    );
+    return nextActionAt === null
+      ? slowed
+      : Math.min(slowed, Math.max(nextActionAt, soonest));
   }
 
   async releaseScheduleFor(record: SubscriptionRecord): Promise<void> {

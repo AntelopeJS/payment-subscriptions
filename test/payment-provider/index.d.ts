@@ -17,7 +17,6 @@ export interface TestControl {
     readonly settlesLater: "tok_settles_later";
     readonly failsLater: "tok_fails_later";
   };
-  reset(): void;
   setUnreachable(isUnreachable: boolean): void;
   setLosesResponses(losesResponses: boolean): void;
   /** Makes the next `GetPayment` answer only once `work` has finished. */

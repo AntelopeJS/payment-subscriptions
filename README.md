@@ -99,9 +99,7 @@ Stripe module, or add an `importOverrides` entry on each consumer.
   subscription is one Redis task that fires when it is due, and a slow database
   sweep catches any task that Redis loses. Without one, the module polls the
   database. Redis is optional, and nothing waits on it. A module with no Redis
-  wired starts and renews. The suite checks the Redis scheduler through normal
-  interface routing, with the `@antelopejs/core` version that `devDependencies`
-  pins.
+  wired starts and renews.
 - **Charge recovery has a limit.** An instance claims a due renewal with a
   conditional write before it charges it. Of several instances that race, one
   charges and the rest stand down. The charge also carries an idempotency key

@@ -412,7 +412,6 @@ function construct() {
 /** @type {TestControl} */
 const testControl = {
   TOKENS,
-  reset,
   /** @param {boolean} isUnreachable */
   setUnreachable: (isUnreachable) => {
     state.isUnreachable = isUnreachable;

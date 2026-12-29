@@ -10,20 +10,20 @@ importers:
     dependencies:
       '@antelopejs/interface-core':
         specifier: ~0.5.1
-        version: 0.5.6
+        version: 0.5.7
       '@antelopejs/interface-database':
         specifier: ~0.5.0
-        version: 0.5.0(@antelopejs/interface-core@0.5.6)
+        version: 0.5.0(@antelopejs/interface-core@0.5.7)
       '@antelopejs/interface-payment':
         specifier: ~0.3.0
-        version: 0.3.0(@antelopejs/interface-core@0.5.6)
+        version: 0.3.0(@antelopejs/interface-core@0.5.7)
       '@antelopejs/interface-subscriptions':
         specifier: ~0.2.0
-        version: 0.2.0(@antelopejs/interface-core@0.5.6)(@antelopejs/interface-payment@0.3.0(@antelopejs/interface-core@0.5.6))
+        version: 0.2.0(@antelopejs/interface-core@0.5.7)(@antelopejs/interface-payment@0.3.0(@antelopejs/interface-core@0.5.7))
     devDependencies:
       '@antelopejs/core':
         specifier: ~1.27.0
-        version: 1.27.1(mocha@12.0.3)
+        version: 1.27.2(mocha@12.0.3)
       '@antelopejs/mongodb':
         specifier: ~1.11.0
         version: 1.11.0(socks@2.8.10)
@@ -32,7 +32,7 @@ importers:
         version: 1.3.0(@types/ioredis-mock@8.2.8(ioredis@6.1.1))
       '@antelopejs/tooling-configs':
         specifier: ~0.13.0
-        version: 0.13.0(eslint-plugin-perfectionist@5.14.0(eslint@10.11.0(jiti@2.7.0))(typescript@5.9.3))(knip@6.51.0(@clack/prompts@1.9.0))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))
+        version: 0.13.0(eslint-plugin-perfectionist@5.14.0(eslint@10.11.0(jiti@2.7.0))(typescript@5.9.3))(knip@6.51.0(@clack/prompts@1.9.1))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))
       '@types/mocha':
         specifier: ^10.0.10
         version: 10.0.10
@@ -50,7 +50,7 @@ importers:
         version: 5.14.0(eslint@10.11.0(jiti@2.7.0))(typescript@5.9.3)
       knip:
         specifier: ^6.34.0
-        version: 6.51.0(@clack/prompts@1.9.0)
+        version: 6.51.0(@clack/prompts@1.9.1)
       lefthook:
         specifier: ^2.2.2
         version: 2.2.4
@@ -84,15 +84,15 @@ importers:
     optionalDependencies:
       '@antelopejs/interface-redis':
         specifier: ~0.2.0
-        version: 0.2.0(@antelopejs/interface-core@0.5.6)
+        version: 0.2.0(@antelopejs/interface-core@0.5.7)
       '@antelopejs/interface-redis-scheduler':
         specifier: ~0.2.0
-        version: 0.2.0(@antelopejs/interface-core@0.5.6)(@antelopejs/interface-redis@0.2.0(@antelopejs/interface-core@0.5.6))
+        version: 0.2.0(@antelopejs/interface-core@0.5.7)(@antelopejs/interface-redis@0.2.0(@antelopejs/interface-core@0.5.7))
 
 packages:
 
-  '@antelopejs/core@1.27.1':
-    resolution: {integrity: sha512-GlpgXhcWE9LWaSZ5y93DQ/qnY3kse83CpfSo7fU51PUOxQVJMQ8Wn/6Qykl/rPanvHO5svwzdx3Jf0PpXd+seA==}
+  '@antelopejs/core@1.27.2':
+    resolution: {integrity: sha512-dYQVWuZLlcHekRMwIuGBZwGwvawxG9VKe9c5/R40xwPjR3BQtPbzUMj9n+wKKRxqUKltMCRDGOMQ2gFdDptuHw==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -101,8 +101,8 @@ packages:
       mocha:
         optional: true
 
-  '@antelopejs/interface-core@0.5.6':
-    resolution: {integrity: sha512-8AENwEI6bNuakjwOBZ/kPtE5DV5moPs7LXiencNY/UKnhi0ZPWQIlSUHfc4phNVHIA+4uH5R1FVPIcS7uf0rJg==}
+  '@antelopejs/interface-core@0.5.7':
+    resolution: {integrity: sha512-XToS1Q8kbtX/c9REh9ggL6XLeZtDkkVerIddE7jkKU5KOnLuyHtDeC3nECeiRf5qjgqlR6kfbbVqsC4hWeGH6A==}
     engines: {node: '>=24'}
 
   '@antelopejs/interface-database-catalog@0.2.0':
@@ -195,12 +195,12 @@ packages:
   '@cacheable/utils@2.5.2':
     resolution: {integrity: sha512-tg+/fHidqcD3cDa1n3CzrGjCVL9UzxP4UORvMgNtR1qSa3k95v8qkD3JfigHJwkoyec3ewI4pDlSIvWbs709pQ==}
 
-  '@clack/core@1.6.0':
-    resolution: {integrity: sha512-4GZynIB2IIe431odxesswvWTCP6orvqd6e2b07b3VFWBQRqUqIHc/EPIZwFoKS692QBp+ooPuXKaJV8g4kXuYA==}
+  '@clack/core@1.6.1':
+    resolution: {integrity: sha512-/bJEvzXcgWuN0epIL1CEnGArWZFRa4wtLYKwI+yQzt/61sJUA6kpsF+Aj+bRIExVgmPBY5vC7ewMQGjMs+sKUg==}
     engines: {node: '>= 20.12.0'}
 
-  '@clack/prompts@1.9.0':
-    resolution: {integrity: sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ==}
+  '@clack/prompts@1.9.1':
+    resolution: {integrity: sha512-5eV7ldegYWfCsRp0N0Bb0UnK2N8hTZsxb9KfidjIGPHb1Q6boPAV2IIHtytHPltB3DFlmCJ/LtYT6iesjSiaGg==}
     engines: {node: '>= 20.12.0'}
 
   '@emnapi/core@1.11.2':
@@ -1625,8 +1625,8 @@ packages:
   exsolve@1.1.1:
     resolution: {integrity: sha512-9U/jZUgjnSGyntRr6y5Muu1MJcwFl6kPu7k8qLF0IMNfLqvw0NZ4nnVDq0RVoZ0RvCyumib4Ez3KYrVfilrw+g==}
 
-  fast-deep-equal@3.1.3:
-    resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
+  fast-deep-equal@3.1.5:
+    resolution: {integrity: sha512-FtbypQDYF6ec2oKHa0VSv9i/6OLyorn5YhL0q72e4VVu8Inec6UaCbRBhvEVluXXr6JO3Y/612ajh9VnS1N2wQ==}
 
   fast-fifo@1.3.2:
     resolution: {integrity: sha512-/d9sfos4yxzpwkDkuN7k2SqFKtYNmCTzgfEpz82x34IM9/zc8KGxQoXg1liNC/izpRM/MBdt44Nmx41ZWqk+FQ==}
@@ -2097,8 +2097,8 @@ packages:
     resolution: {integrity: sha512-1/hfIjxy9W/DwrhEJSixQiEok82IMlLFK8Wsov3AkQrDz4nYD2jkRhSApxw0enJAodDGUf6Z14aS0IFj5f9SxA==}
     engines: {node: 20 || >=22}
 
-  minimatch@11.0.27:
-    resolution: {integrity: sha512-HQaSFmoT5Cy7s1cXEk2XeYHHywac41rzs7TKboATQgUyaXmgEt+V+MEBknUdMkDTSaEdjUm4UPmOCrWUafR9/Q==}
+  minimatch@11.0.28:
+    resolution: {integrity: sha512-jtXG/cRrI1RoEbBqbbMYLA/+rXk52vFbsbo5wW4+YnBnUwhQHbVT0/mPgdfwTlKq2m2MGRrWKELY/UomAaL0VQ==}
     engines: {node: 20 || >=22}
 
   minipass@3.3.6:
@@ -2665,8 +2665,8 @@ packages:
     resolution: {integrity: sha512-0QsCa04wk0hddEWM4hSNMtgewhgvFTW+KzMKJzsSIGO2/snEWyaD9s72p9Is8SXHvbd6sxjInzzT39/yxOWTTw==}
     engines: {node: '>=22'}
 
-  tar@8.2.0:
-    resolution: {integrity: sha512-vxGfN5kBxjZVoLlDE+kbbPdhK1rwJNuY4mnltxJwXEaaxm4lxL6NfAmPdZtfPfSFnzfx61PRypIhthZrjI+U8g==}
+  tar@8.2.2:
+    resolution: {integrity: sha512-SD0n5qq4mQyn/g6I2TpxzUPzMiCquZOH2E6dRmJ/E9PfV6XFz9Al2lKnGjFIBEVG69k8xnkBCmw+RmD1y7M90w==}
     engines: {node: '>=22'}
 
   teex@1.0.1:
@@ -2849,10 +2849,10 @@ packages:
 
 snapshots:
 
-  '@antelopejs/core@1.27.1(mocha@12.0.3)':
+  '@antelopejs/core@1.27.2(mocha@12.0.3)':
     dependencies:
-      '@antelopejs/interface-core': 0.5.6
-      '@clack/prompts': 1.9.0
+      '@antelopejs/interface-core': 0.5.7
+      '@clack/prompts': 1.9.1
       '@types/proper-lockfile': 4.1.4
       commander: 13.1.0
       jiti: 2.7.0
@@ -2861,23 +2861,23 @@ snapshots:
       proper-lockfile: 4.1.2
       reflect-metadata: 0.2.2
       semver: 7.8.6
-      tar: 8.2.0
+      tar: 8.2.2
       typescript: 5.9.3
       yaml: 2.9.1
     optionalDependencies:
       mocha: 12.0.3
 
-  '@antelopejs/interface-core@0.5.6':
+  '@antelopejs/interface-core@0.5.7':
     dependencies:
       reflect-metadata: 0.2.2
 
-  '@antelopejs/interface-database-catalog@0.2.0(@antelopejs/interface-core@0.5.6)':
+  '@antelopejs/interface-database-catalog@0.2.0(@antelopejs/interface-core@0.5.7)':
     dependencies:
-      '@antelopejs/interface-core': 0.5.6
+      '@antelopejs/interface-core': 0.5.7
 
-  '@antelopejs/interface-database@0.5.0(@antelopejs/interface-core@0.5.6)':
+  '@antelopejs/interface-database@0.5.0(@antelopejs/interface-core@0.5.7)':
     dependencies:
-      '@antelopejs/interface-core': 0.5.6
+      '@antelopejs/interface-core': 0.5.7
 
   '@antelopejs/interface-mongodb@0.1.0(socks@2.8.10)':
     dependencies:
@@ -2892,32 +2892,32 @@ snapshots:
       - socks
     optional: true
 
-  '@antelopejs/interface-payment@0.3.0(@antelopejs/interface-core@0.5.6)':
+  '@antelopejs/interface-payment@0.3.0(@antelopejs/interface-core@0.5.7)':
     dependencies:
-      '@antelopejs/interface-core': 0.5.6
+      '@antelopejs/interface-core': 0.5.7
 
-  '@antelopejs/interface-redis-scheduler@0.2.0(@antelopejs/interface-core@0.5.6)(@antelopejs/interface-redis@0.2.0(@antelopejs/interface-core@0.5.6))':
+  '@antelopejs/interface-redis-scheduler@0.2.0(@antelopejs/interface-core@0.5.7)(@antelopejs/interface-redis@0.2.0(@antelopejs/interface-core@0.5.7))':
     dependencies:
-      '@antelopejs/interface-core': 0.5.6
-      '@antelopejs/interface-redis': 0.2.0(@antelopejs/interface-core@0.5.6)
+      '@antelopejs/interface-core': 0.5.7
+      '@antelopejs/interface-redis': 0.2.0(@antelopejs/interface-core@0.5.7)
 
-  '@antelopejs/interface-redis@0.2.0(@antelopejs/interface-core@0.5.6)':
+  '@antelopejs/interface-redis@0.2.0(@antelopejs/interface-core@0.5.7)':
     dependencies:
-      '@antelopejs/interface-core': 0.5.6
+      '@antelopejs/interface-core': 0.5.7
       ioredis: 6.1.1
     transitivePeerDependencies:
       - supports-color
 
-  '@antelopejs/interface-subscriptions@0.2.0(@antelopejs/interface-core@0.5.6)(@antelopejs/interface-payment@0.3.0(@antelopejs/interface-core@0.5.6))':
+  '@antelopejs/interface-subscriptions@0.2.0(@antelopejs/interface-core@0.5.7)(@antelopejs/interface-payment@0.3.0(@antelopejs/interface-core@0.5.7))':
     dependencies:
-      '@antelopejs/interface-core': 0.5.6
-      '@antelopejs/interface-payment': 0.3.0(@antelopejs/interface-core@0.5.6)
+      '@antelopejs/interface-core': 0.5.7
+      '@antelopejs/interface-payment': 0.3.0(@antelopejs/interface-core@0.5.7)
 
   '@antelopejs/mongodb@1.11.0(socks@2.8.10)':
     dependencies:
-      '@antelopejs/interface-core': 0.5.6
-      '@antelopejs/interface-database': 0.5.0(@antelopejs/interface-core@0.5.6)
-      '@antelopejs/interface-database-catalog': 0.2.0(@antelopejs/interface-core@0.5.6)
+      '@antelopejs/interface-core': 0.5.7
+      '@antelopejs/interface-database': 0.5.0(@antelopejs/interface-core@0.5.7)
+      '@antelopejs/interface-database-catalog': 0.2.0(@antelopejs/interface-core@0.5.7)
       chai: 4.5.0
       mongodb: 7.10.1(socks@2.8.10)
       mongodb-connection-string-url: 7.0.3
@@ -2937,16 +2937,16 @@ snapshots:
 
   '@antelopejs/redis@1.3.0(@types/ioredis-mock@8.2.8(ioredis@6.1.1))':
     dependencies:
-      '@antelopejs/interface-core': 0.5.6
-      '@antelopejs/interface-redis': 0.2.0(@antelopejs/interface-core@0.5.6)
-      '@antelopejs/interface-redis-scheduler': 0.2.0(@antelopejs/interface-core@0.5.6)(@antelopejs/interface-redis@0.2.0(@antelopejs/interface-core@0.5.6))
+      '@antelopejs/interface-core': 0.5.7
+      '@antelopejs/interface-redis': 0.2.0(@antelopejs/interface-core@0.5.7)
+      '@antelopejs/interface-redis-scheduler': 0.2.0(@antelopejs/interface-core@0.5.7)(@antelopejs/interface-redis@0.2.0(@antelopejs/interface-core@0.5.7))
       ioredis: 6.1.1
       ioredis-mock: 9.0.0(@types/ioredis-mock@8.2.8(ioredis@6.1.1))(ioredis@6.1.1)
     transitivePeerDependencies:
       - '@types/ioredis-mock'
       - supports-color
 
-  '@antelopejs/tooling-configs@0.13.0(eslint-plugin-perfectionist@5.14.0(eslint@10.11.0(jiti@2.7.0))(typescript@5.9.3))(knip@6.51.0(@clack/prompts@1.9.0))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))':
+  '@antelopejs/tooling-configs@0.13.0(eslint-plugin-perfectionist@5.14.0(eslint@10.11.0(jiti@2.7.0))(typescript@5.9.3))(knip@6.51.0(@clack/prompts@1.9.1))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))':
     dependencies:
       '@intlify/message-compiler': 11.6.0
       '@oxlint/plugins': 1.99.0
@@ -2978,7 +2978,7 @@ snapshots:
       '@typescript/typescript-win32-arm64': 7.1.2
       '@typescript/typescript-win32-x64': 7.1.2
       eslint-plugin-perfectionist: 5.14.0(eslint@10.11.0(jiti@2.7.0))(typescript@5.9.3)
-      knip: 6.51.0(@clack/prompts@1.9.0)
+      knip: 6.51.0(@clack/prompts@1.9.1)
       oxfmt: 0.84.0
       oxlint: 1.99.0(oxlint-tsgolint@7.0.2009)
 
@@ -2994,15 +2994,15 @@ snapshots:
       hashery: 3.0.6
       keyv: 5.6.0
 
-  '@clack/core@1.6.0':
+  '@clack/core@1.6.1':
     dependencies:
       fast-string-width: 3.0.2
       fast-wrap-ansi: 0.2.4
       sisteransi: 2.0.1
 
-  '@clack/prompts@1.9.0':
+  '@clack/prompts@1.9.1':
     dependencies:
-      '@clack/core': 1.6.0
+      '@clack/core': 1.6.1
       fast-string-width: 3.0.2
       fast-wrap-ansi: 0.2.4
       sisteransi: 2.0.1
@@ -3034,7 +3034,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3(supports-color@8.1.1)
-      minimatch: 11.0.27
+      minimatch: 11.0.28
     transitivePeerDependencies:
       - supports-color
 
@@ -3729,7 +3729,7 @@ snapshots:
 
   ajv@6.15.1:
     dependencies:
-      fast-deep-equal: 3.1.3
+      fast-deep-equal: 3.1.5
       fast-json-stable-stringify: 2.1.0
       json-schema-traverse: 0.4.1
       uri-js: 4.4.1
@@ -4077,7 +4077,7 @@ snapshots:
       espree: 11.2.0
       esquery: 1.7.0
       esutils: 2.0.3
-      fast-deep-equal: 3.1.3
+      fast-deep-equal: 3.1.5
       file-entry-cache: 11.1.7
       find-up: 5.0.0
       glob-parent: 6.0.2
@@ -4131,7 +4131,7 @@ snapshots:
 
   exsolve@1.1.1: {}
 
-  fast-deep-equal@3.1.3: {}
+  fast-deep-equal@3.1.5: {}
 
   fast-fifo@1.3.2: {}
 
@@ -4208,11 +4208,11 @@ snapshots:
     optionalDependencies:
       debug: 4.4.3(supports-color@8.1.1)
 
-  formatly@0.12.3(@clack/prompts@1.9.0):
+  formatly@0.12.3(@clack/prompts@1.9.1):
     dependencies:
       fd-package-json: 2.0.0
       package-manager-detector: 1.10.0
-      parse-standard-args: 0.3.0(@clack/prompts@1.9.0)
+      parse-standard-args: 0.3.0(@clack/prompts@1.9.1)
       tinyexec: 1.5.0
       zod: 4.6.7
     transitivePeerDependencies:
@@ -4444,9 +4444,9 @@ snapshots:
     dependencies:
       '@keyv/serialize': 1.1.1
 
-  knip@6.51.0(@clack/prompts@1.9.0):
+  knip@6.51.0(@clack/prompts@1.9.1):
     dependencies:
-      formatly: 0.12.3(@clack/prompts@1.9.0)
+      formatly: 0.12.3(@clack/prompts@1.9.1)
       get-tsconfig: 4.14.3
       globster: 1.0.1
       jiti: 2.7.0
@@ -4583,7 +4583,7 @@ snapshots:
       '@isaacs/nonrecursive-glob-match': 1.1.10
       brace-expansion: 5.1.6
 
-  minimatch@11.0.27:
+  minimatch@11.0.28:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.13
       brace-expansion: 5.1.6
@@ -4920,11 +4920,11 @@ snapshots:
     dependencies:
       protocols: 2.0.2
 
-  parse-standard-args@0.3.0(@clack/prompts@1.9.0):
+  parse-standard-args@0.3.0(@clack/prompts@1.9.1):
     dependencies:
       '@standard-schema/spec': 1.1.0
     optionalDependencies:
-      '@clack/prompts': 1.9.0
+      '@clack/prompts': 1.9.1
 
   parse-url@9.2.0:
     dependencies:
@@ -5245,7 +5245,7 @@ snapshots:
 
   tar@8.1.0: {}
 
-  tar@8.2.0: {}
+  tar@8.2.2: {}
 
   teex@1.0.1:
     dependencies:
